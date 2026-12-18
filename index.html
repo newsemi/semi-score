@@ -77,7 +77,7 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 <div class="row" id="durs"><span class="hint">다음 음 길이</span><button data-d="16">온</button><button data-d="12">점2분</button><button data-d="8">2분</button><button data-d="6">점4분</button><button data-d="4">4분</button><button data-d="3">점8분</button><button data-d="2">8분</button><button data-d="1">16분</button><button id="rst">쉼표</button></div>
 
 <div class="row" id="vs"></div>
-<div class="row"><input id="chord" class="f" placeholder="코드 (예: Am7)" autocomplete="off" aria-label="코드"><input id="lyr" class="f" placeholder="가사 (Enter: 다음 음)" autocomplete="off" aria-label="가사"><button id="tm">✏ 가사 모드</button><button id="lyb" title="붙여넣은 가사를 음표에 차례로 채웁니다">📋 가사 일괄 입력</button><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이">✍ 오선 입력</button></div>
+<div class="row"><input id="chord" class="f" placeholder="코드 (예: Am7)" autocomplete="off" aria-label="코드"><input id="lyr" class="f" placeholder="가사 (Enter: 다음 음)" autocomplete="off" aria-label="가사"><button id="tm">✏ 가사 모드</button><button id="lyb" title="붙여넣은 가사를 음표에 차례로 채웁니다">📋 가사 일괄 입력</button><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button></div>
 <div class="row" id="mkr"><span class="hint">마디 기호</span><button data-mk="rb">|: 시작</button><button data-mk="rf">:| 끝</button><button data-mk="v1">1.괄호</button><button data-mk="v2">2.괄호</button><button data-mk="sg">세뇨</button><button data-mk="cd">코다</button><button data-mk="tc">To Coda</button><button data-mk="fn">Fine</button><select id="mkj" aria-label="마디 끝 점프" style="width:auto"><option value="">점프 없음</option><option value="dc">D.C.</option><option value="dcF">D.C. al Fine</option><option value="dcC">D.C. al Coda</option><option value="ds">D.S.</option><option value="dsF">D.S. al Fine</option><option value="dsC">D.S. al Coda</option></select></div>
 <div class="row" id="rcs"><button id="rec">🎸 코드 추천</button><button id="rfa">빈 마디 채우기</button><select id="rmd" aria-label="코드 분위기" style="width:auto"><option value="b">기본</option><option value="r">풍부(7th)</option><option value="j">재즈풍</option></select><select id="rky" aria-label="장조 단조" style="width:auto"><option value="a">장·단조 자동</option><option value="maj">장조</option><option value="min">단조</option></select><label class="hint"><input type="checkbox" id="rau" checked> 자동 추천</label><label class="hint"><input type="checkbox" id="rez"> 쉬운 코드</label><span id="rch" style="display:contents"></span></div>
 <div class="oct"><span id="ov"></span><button id="tab" style="margin-left:8px;min-height:32px;padding:0 8px">🎸 TAB</button><button id="tmi" style="margin-left:8px;min-height:32px;padding:0 8px">⏱ 시간 입력</button></div>
@@ -712,6 +712,8 @@ addEventListener('resize',()=>{render();$('#kb').scrollLeft=(oct-2)*$('#kb').cli
         음높이가 바뀐다(반음 ♯/♭ 이 아니라 음계의 한 단계씩 이동).
       - 좌우(X) 드래그: 누른 지점에서 좌우 28px 마다 음 길이(DL)가 한 칸씩 바뀐다.
         왼쪽 = 짧게, 오른쪽 = 길게.
+      - 세로(Y) 데드존은 가로(X)와 따로: 펜슬 2px, 터치·마우스 4px (가로는 8px 유지).
+      - ✍ 모드에서 두 손가락으로 문지르면 악보를 스크롤한다(진행 중 입력은 취소).
    ② MusicXML(.xml/.musicxml) 불러오기
    ③ 가사 통째로 붙여넣고 흘려보내기
    ============================================================ */
@@ -814,6 +816,8 @@ const DURSHORT={1:'16분',2:'8분',3:'점8분',4:'4분',6:'점4분',8:'2분',12:
   3) pointerup    : 손가락을 뗍니다. → penUp(e)가 마지막 상태를 확정하고
                     S.notes 배열에 새 음표를 끼워 넣은 뒤 all()로 다시 그립니다.
   4) pointercancel: 통화·알림 등으로 터치가 취소되면 penCancel()이 흔적만 지웁니다.
+  5) touchstart  : ✍ 모드에서 손가락이 2개 이상 닿으면 진행 중인 입력을 penCancel()로 취소하고
+                   '두 손가락 스크롤'로 바꿉니다(touchmove에서 두 손가락 평균 Y의 변화만큼 스크롤).
 
   ※ '✍ 오선 입력 모드'(pen=true)가 아닐 때도 오선의 빈 곳을 가볍게 탭하면 음표가 들어갑니다.
     이때는 세로 움직임을 '페이지 스크롤'에 양보하기 위해 세로 16px 이상 움직이면 취소하고,
@@ -831,8 +835,32 @@ function haptic(ms){try{navigator.vibrate&&navigator.vibrate(ms||8)}catch(e){}}
 /* 제스처 계산에 쓰는 상수들 */
 const PEN_STEP=5;     // 오선에서 한 단계(줄↔칸)의 세로 간격(px)
 const PEN_DL_PX=28;   // 좌우로 음 길이 한 단계를 바꾸는 데 필요한 거리(px)
-const PEN_DEAD=8;     // 누른 자리에서 ±8px 안쪽은 '제자리 탭'으로 봄(손가락 미세 흔들림 방지)
+/*
+  [데드존을 가로(X)·세로(Y)로 나눈 이유]
+  '데드존'은 누른 자리에서 이 정도까지는 움직여도 '제자리 탭'으로 봐 주는 여유 폭(px)입니다.
+    · 가로(X) = 음 길이 변경 데드존 → PEN_DEAD_X = 8px
+      가로는 28px(PEN_DL_PX)마다 한 칸씩 길이가 바뀌기 때문에 8px 정도 여유가 있어야
+      누르기만 하고 손가락이 조금 흔들려도 실수로 박자(길이)가 바뀌지 않습니다.
+    · 세로(Y) = 음높이 데드존 → 펜 2px, 터치·마우스 4px
+      오선은 줄과 칸 사이가 PEN_STEP=5px밖에 안 됩니다. 예전처럼 8px로 막아 두면
+      5px 움직여도 꿈쩍하지 않다가 8px을 넘는 순간 가장 가까운 줄/칸(2칸 건너)로
+      확 튀어 버려서, 한 칸(5px)씩 옮겨 찍기가 힘들었습니다(특히 애플 펜슬·패드에서).
+      그래서 세로 데드존만 펜 2px / 터치·마우스 4px로 줄여, 한 칸(5px)만 움직여도
+      그 자리에서 바로 음높이가 따라오게 했습니다.
+      (✍ 모드가 꺼진 상태의 가벼운 가로 드래그 pg.light에서는 예전처럼 세로 흔들림을
+       무시하고 누른 높이를 고정합니다 — 아래 penUpdate 참고)
+*/
+const PEN_DEAD_X=8;      // 가로(X) 음 길이 데드존(px)
+const PEN_DEAD_Y=4;      // 세로(Y) 음높이 데드존(px) — 터치·마우스
+const PEN_DEAD_Y_PEN=2;  // 세로(Y) 음높이 데드존(px) — 펜슬 등 pointerType==='pen'
 const PEN_ST_MIN=14,PEN_ST_MAX=49; // 오선 스텝 허용 범위(C2~C7에 해당)
+
+/*
+  penDeadY(pt): 포인터 종류(pt = pointerType)에 맞는 '세로(Y) 음높이 데드존(px)'을 고릅니다.
+    pt === 'pen'  → PEN_DEAD_Y_PEN(2px): 애플 펜슬처럼 촉이 가늘고 정밀한 펜은 2px만 움직여도 반응
+    그 밖(touch·mouse) → PEN_DEAD_Y(4px): 손가락의 미세한 흔들림은 걸러 주면서 한 칸(5px)은 통과
+*/
+function penDeadY(pt){return pt==='pen'?PEN_DEAD_Y_PEN:PEN_DEAD_Y}
 
 /*
   staffStepAt(y, B0): SVG 안의 세로 위치 y가 오선의 어느 스텝에 해당하는지 계산합니다.
@@ -855,6 +883,7 @@ function staffStepAt(y,B0){
     id     : 이 제스처를 시작한 포인터 ID(멀티터치 중 다른 손가락 이벤트를 무시하려고)
     light  : true면 '✍ 모드 꺼짐' 상태에서 빈 오선을 탭/가로 드래그한 경우
     active : light 상태에서 가로로 12px 넘게 움직여 길이 드래그로 인정된 경우 true
+    pt     : 포인터 종류(e.pointerType: 'pen' | 'touch' | 'mouse'). 세로 데드존을 고르는 데 씁니다.
     x0,y0  : 누른 순간의 화면 좌표(clientX/clientY)
     x,y    : 지금 손가락의 화면 좌표(pointermove마다 갱신)
     sx     : 누른 지점의 SVG 안 x좌표(고스트 음표를 이 가로 위치에 그립니다)
@@ -898,7 +927,7 @@ function penStart(e){
   const di0=Math.max(0,DL.indexOf(dur));
 
   pg={
-    id:e.pointerId,light:!pen,active:pen,
+    id:e.pointerId,pt:e.pointerType||'mouse',light:!pen,active:pen,
     x0:cx,y0:cy,x:cx,y:cy,sx:cx-R.left,top:R.top,
     r,B0,st0,st:st0,base,
     di0,di:di0,d:dur,mid:base,
@@ -921,13 +950,16 @@ function penStart(e){
 
 /*
   penUpdate(force): 지금 pg.x / pg.y를 보고 음 길이와 음높이를 다시 계산합니다.
-    - 좌우(dx): dx가 ±PEN_DEAD(8px) 안이면 제자리(길이 유지).
+    - 좌우(dx): dx가 ±PEN_DEAD_X(8px) 안이면 제자리(길이 유지).
                 그 밖이면 Math.round(dx / 28) 칸만큼 di0에서 이동합니다.
                 왼쪽은 음수 → 짧은 길이, 오른쪽은 양수 → 긴 길이.
-    - 위아래(dy): ✍ 모드이고 dy가 ±8px를 넘으면 손가락이 지금 가리키는 SVG y좌표로
+    - 위아래(dy): ✍ 모드이고 dy가 세로 데드존을 넘으면 손가락이 지금 가리키는 SVG y좌표로
                   staffStepAt()을 다시 계산해 st를 바꿉니다. 즉 손가락이 오선 위를
                   움직이면 그 높이의 음이 바로 됩니다.
-                  (✍ 모드 꺼짐 상태의 가로 드래그에서는 세로 흔들림을 무시하고 누른 높이 고정)
+                  세로 데드존은 포인터 종류에 따라 다릅니다(penDeadY(pg.pt)).
+                    · 펜슬(pointerType==='pen') → 2px : 5px 한 칸 이동이 즉시 반영
+                    · 터치·마우스               → 4px : 가벼운 흔들림은 걸러 내고 한 칸은 반영
+                  (✍ 모드 꺼짐 상태의 가로 드래그 pg.light에서는 세로 흔들림을 무시하고 누른 높이 고정)
     - 결과(midi + 길이)가 바뀔 때만 배지·고스트·미리듣기 소리를 갱신합니다.
       force=true는 '손을 떼는 순간 현재 상태를 한 번 더 확인해 그리라'는 뜻이고,
       값이 그대로면 소리를 중복 재생하지 않습니다.
@@ -936,13 +968,14 @@ function penUpdate(force){
   if(!pg)return;
   const dx=pg.x-pg.x0,dy=pg.y-pg.y0;
 
-  /* 1) 음 길이: 좌우 28px마다 한 칸 */
-  const tapX=Math.abs(dx)<=PEN_DEAD;
+  /* 1) 음 길이(가로): 좌우 28px마다 한 칸. 데드존은 가로 전용 PEN_DEAD_X=8px */
+  const tapX=Math.abs(dx)<=PEN_DEAD_X;
   const di=Math.max(0,Math.min(DL.length-1,pg.di0+(tapX?0:Math.round(dx/PEN_DL_PX))));
 
-  /* 2) 음높이: 손가락의 절대 높이가 가리키는 줄/칸 */
+  /* 2) 음높이(세로): 손가락의 절대 높이가 가리키는 줄/칸.
+        데드존은 펜 2px / 터치·마우스 4px — 한 칸(5px)만 옮겨도 바로 반응합니다. */
   let st=pg.st0;
-  if(!pg.light&&Math.abs(dy)>PEN_DEAD){
+  if(!pg.light&&Math.abs(dy)>penDeadY(pg.pt)){
     st=staffStepAt(pg.y-pg.top,pg.B0);
   }
   pg.st=st;pg.di=di;pg.d=DL[di];pg.mid=stepToMidi(st);
@@ -1064,17 +1097,88 @@ function penClean(){
 
 /* 손가락이 SVG 밖으로 나가도 따라가도록 window에 pointermove를 답니다(passive:false라 preventDefault 가능). */
 addEventListener('pointermove',penMove,{passive:false});
-/* iOS Safari는 pointer 이벤트와 별개로 touchmove에서 스크롤을 시도하므로, 드래그 중에는 스크롤을 막습니다. */
-$('#score').addEventListener('touchmove',e=>{if(pen||(pg&&pg.active))if(e.cancelable)e.preventDefault()},{passive:false});
 addEventListener('pointerup',penUp);
 addEventListener('pointercancel',penCancel);
 
 /*
+  ---------- ✍ 오선 입력 모드의 '두 손가락 스크롤' ----------
+
+  왜 touchstart/touchmove로 따로 다루나요?
+    · #score.pen에는 touch-action:none이 걸려 있어 브라우저가 스스로 스크롤하지 않습니다
+      (그래야 한 손가락 드래그가 페이지 스크롤 대신 음표 입력이 되니까요).
+    · 그래서 두 손가락이 닿으면 스크롤을 우리가 직접 만들어 줍니다.
+      PointerEvents로도 할 수 있지만, iOS/iPadOS Safari에서 두 손가락 제스처를
+      가장 확실하게 잡는 것은 touchstart/touchmove의 e.touches 목록입니다.
+      e.touches.length = '지금 화면에 닿아 있는 손가락 수'입니다.
+
+  동작 순서
+    1) touchstart : 손가락이 2개 이상 닿으면
+       - 진행 중이던 음표 입력(pg)은 penCancel()로 취소합니다(엉뚱한 음표가 찍히지 않게).
+       - 두 손가락의 평균 Y좌표를 penTwoY에 기억해 둡니다(스크롤 시작 기준점).
+    2) touchmove  : 두 손가락의 평균 Y((t0.clientY + t1.clientY) / 2)가
+       직전 값에서 얼마나 움직였는지(dy) 계산합니다.
+       - 손가락이 아래로(dy>0) 내려가면 화면 내용이 위로 따라 올라와야 하므로 -dy만큼 스크롤.
+         (스크롤 값이 +면 아래쪽 내용을 보는 방향이라 부호가 반대입니다)
+       - e.preventDefault()로 브라우저 기본 동작을 막고, 스크롤은 직접 합니다.
+    3) touchend / touchcancel : 손가락이 2개 미만으로 줄면 penTwoY를 null로 비웁니다.
+       다음에 한 손가락/펜슬이 닿으면 바로 다시 음표 입력으로 이어집니다.
+
+  어디를 스크롤하나요?
+    · 이 앱에서 악보는 #score 상자 안에서 스크롤됩니다(#score에 overflow-y:auto).
+      그래서 #score가 실제로 넘칠 때(scrollHeight > clientHeight)는 #score.scrollTop을 움직이고,
+      그렇지 않으면 window.scrollBy()로 페이지를 스크롤합니다.
+*/
+
+/* 두 손가락 평균 Y의 직전 값(px). null이면 지금 두 손가락 스크롤 중이 아님. */
+let penTwoY=null;
+
+/* touchMidY(e): 지금 닿아 있는 손가락 중 첫 두 개의 평균 clientY */
+function touchMidY(e){
+  const t0=e.touches[0],t1=e.touches[1];
+  return (t0.clientY+t1.clientY)/2;
+}
+
+/* penScrollBy(dy): 화면 내용을 세로로 dy만큼(양수 = 아래쪽 내용 보기) 스크롤합니다. */
+function penScrollBy(dy){
+  const sc=$('#score');
+  if(sc&&sc.scrollHeight>sc.clientHeight+1){sc.scrollTop+=dy;return;}
+  window.scrollBy(0,dy);
+}
+
+/* 1) 손가락이 2개 이상 닿으면 → 진행 중 입력 취소 + 기준점 저장 */
+$('#score').addEventListener('touchstart',e=>{
+  if(!pen||e.touches.length<2)return;   /* ✍ 모드이고 두 손가락일 때만 */
+  if(pg)penCancel();                    /* 찍는 중이던 음표는 넣지 않고 즉시 취소 */
+  penTwoY=touchMidY(e);                 /* 스크롤 기준점 */
+  if(e.cancelable)e.preventDefault();
+},{passive:false});
+
+/* 2) 두 손가락이 움직이면 → 평균 Y 변화량만큼 반대 방향으로 스크롤 */
+$('#score').addEventListener('touchmove',e=>{
+  if(pen&&e.touches.length>=2){
+    if(penTwoY==null)penTwoY=touchMidY(e);
+    const y=touchMidY(e),dy=y-penTwoY;
+    penTwoY=y;
+    if(e.cancelable)e.preventDefault();
+    if(dy)penScrollBy(-dy);
+    return;
+  }
+  /* 한 손가락: iOS Safari가 touchmove에서 스크롤을 시도하지 않도록 막습니다(드래그 입력 중). */
+  if(pen||(pg&&pg.active))if(e.cancelable)e.preventDefault();
+},{passive:false});
+
+/* 3) 손가락이 2개 미만으로 줄면 두 손가락 스크롤 상태를 초기화 */
+function penTwoEnd(e){if(!e.touches||e.touches.length<2)penTwoY=null}
+$('#score').addEventListener('touchend',penTwoEnd);
+$('#score').addEventListener('touchcancel',penTwoEnd);
+
+/*
   ✍ 오선 입력 버튼: 모드를 켜고 끕니다.
     · 켜면 #pen 버튼과 #score에 스타일 클래스(on, pen)를 붙여 강조하고
-      CSS의 touch-action:none 덕분에 오선 위 손가락 드래그가 스크롤 대신 입력이 됩니다.
+      CSS의 touch-action:none 덕분에 오선 위 한 손가락 드래그가 스크롤 대신 입력이 됩니다.
+      스크롤은 ✍ 모드에서도 두 손가락으로 하면 됩니다(위 touchstart/touchmove 참고).
     · 선택 범위(rgm)를 풀고 진행 중인 제스처가 있으면 취소한 뒤 안내 토스트를 띄웁니다.
-    · 끄면 다시 페이지 스크롤이 원래대로 동작합니다. ("스크롤은 ✍를 끄고")
+    · 끄면 다시 페이지 스크롤이 원래대로 동작합니다.
 */
 $('#pen').onclick=()=>{
   pen=!pen;
@@ -1082,9 +1186,9 @@ $('#pen').onclick=()=>{
   $('#pen').setAttribute('aria-pressed',pen?'true':'false');
   $('#score').classList.toggle('pen',pen);
   if(pen){
-    ed=-1;rgm=false;if(pg)penCancel();
-    msg('오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 (스크롤은 ✍를 끄고)');
-  }else msg('오선 입력을 껐습니다');
+    ed=-1;rgm=false;if(pg)penCancel();penTwoY=null; /* 스크롤 상태도 초기화 */
+    msg('오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 (두 손가락: 스크롤)');
+  }else{penTwoY=null;msg('오선 입력을 껐습니다');}
   render();
 };
 
