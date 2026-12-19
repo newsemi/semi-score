@@ -1209,7 +1209,7 @@ let csSel=-1; /* 코드 시트에서 마지막으로 탭한(편집 중인) 마�
      · CS_ACC_W   : 조표 ♯/♭ 한 개가 차지하는 가로 폭
      · CS_TS_W    : 첫 줄에만 그리는 박자표(분자/분모 두 숫자) 영역의 가로 폭 */
 const CS_MARGIN=22,CS_PAD=10,CS_CHARW=15,CS_CH_H=22,CS_LY_H=24,CS_SEC_H=20,CS_LINE_GAP=16,CS_MAXCPR=40;
-const CS_ST_H=40,CS_ST_SP=8,CS_ST_PADT=4,CS_CLEF_W=26,CS_ACC_W=9,CS_TS_W=22;
+const CS_ST_H=40,CS_ST_SP=8,CS_ST_PADT=4,CS_CLEF_W=22,CS_ACC_W=9,CS_TS_W=22;
 /* csStaffOn(): 코드 시트 오선지 배경 표시 여부. S.cs.staff에 저장되고, 값이 없으면(옛 파일·새 시트) 기본 켜짐(true)로 보정한다. */
 function csStaffOn(){if(!S.cs)S.cs={m:[]};if(typeof S.cs.staff!=='boolean')S.cs.staff=true;return S.cs.staff!==false}
 /* csStaffKk(): 오선지 조표에 그릴 ♯/♭ 개수(0~6). S.key는 5도권 조표 개수(-6~+6) */
@@ -1217,13 +1217,14 @@ function csStaffKk(){return Math.min(6,Math.abs(S.key||0))}
 /* csStaffHeadW(kk,first): 줄 맨 앞 머리(높은음자리표+조표, 첫 줄이면 박자표까지)가 차지하는 가로 폭 */
 function csStaffHeadW(kk,first){return CS_CLEF_W+kk*CS_ACC_W+(first?CS_TS_W:0)}
 /* csStaffHeadSvg(x0,yTop,yBot,first,kk): 오선지 줄 맨 앞 머리를 그린다.
-     · 높은음자리표 𝄞 — 오선 악보(줄 간격 10px)의 글자 배율을 0.8배로 줄여 8px 간격 오선에 맞춤
+     · 높은음자리표 𝄞 — 오선 악보의 큰 음자리표(줄 간격 10px 기준) 그대로면 코드 시트의 좁은 줄 사이를 넘어가므로,
+       글자 배율을 더 줄여(scale 0.34×0.40) 오선 맨 윗줄보다 2px 위~맨 아랫줄보다 7px 아래에 딱 들어가게 맞춤
      · 조표 ♯/♭ — 오선 악보와 같은 자리(KS_S·KS_F, 30=맨 아랫줄)에 한 스텝(=줄 간격의 절반 4px)씩 높이 조정
      · 박자표 — 첫 줄에만 분자(위)·분모(아래)를 세로로 쌓아 그림 */
 function csStaffHeadSvg(x0,yTop,yBot,first,kk){
  const c='currentColor',sp=(yBot-yTop)/4; /* sp: 오선 한 칸(줄 간격 8px) */
  let s='';
- s+=`<text class="csclef" transform="translate(${(x0+2).toFixed(1)} ${(yBot+7).toFixed(1)}) scale(0.92 1.08)" font-size="68" fill="${c}" font-family="'Noto Music','Apple Symbols','Segoe UI Symbol','Bravura Text',serif">𝄞</text>`;
+ s+=`<text class="csclef" transform="translate(${(x0+2).toFixed(1)} ${(yBot-4).toFixed(1)}) scale(0.34 0.40)" font-size="68" fill="${c}" font-family="'Noto Music','Apple Symbols','Segoe UI Symbol','Bravura Text',serif">𝄞</text>`;
  for(let i=0;i<kk;i++){
   const st=(S.key>0?KS_S:KS_F)[i],yy=yBot-(st-30)*sp/2+5; /* 스텝 차이×4px 만큼 위로(스텝이 클수록 높은 음) */
   s+=`<text class="cskey" x="${(x0+CS_CLEF_W+i*CS_ACC_W).toFixed(1)}" y="${yy.toFixed(1)}" font-size="15" fill="${c}">${S.key>0?'♯':'♭'}</text>`;
