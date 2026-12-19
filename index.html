@@ -125,6 +125,34 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 
 /* 인쇄할 때: 상단 바는 제목만 남기고 한 줄 전체 폭을 쓰게 한다(버튼들은 .ui 규칙으로 이미 숨겨짐) */
 @media print{.topbar{display:block}.ttl{width:100%}}
+
+/* ===== v7 추가: 🎸 코드 시트(가사+코드) 모드 =====
+   · .modes: 작업 탭 위에 붙는 [🎼 오선 악보 | 🎸 코드 시트] 전환 토글(분할 버튼)
+   · #cspane: 코드 시트일 때만 보이는 도구 줄(마디 추가·줄 바꿈·일괄 입력)
+   · #csm / #csb: 마디 편집 모달과 일괄 입력 모달(가사 일괄 입력 #lym과 같은 모양) */
+.modes{display:flex;gap:4px;padding:6px 0 0}
+.modes .mode{flex:1 1 0;min-width:0;min-height:36px;padding:0 4px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:9px}
+.modes .mode.on{background:var(--acc);color:var(--af);border-color:var(--acc);font-weight:700}
+body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선용 작업 탭을 숨김 */
+.typing .modes{display:none!important}/* 가사 모드에서는 모드 토글도 숨김 */
+.cspane .csrow{gap:4px}
+.cspane .csrow button{min-height:40px;padding:0 10px;font-size:13.5px;white-space:nowrap}
+.cspane .cs-hint{padding:0 2px 2px;font-size:11.5px}
+#score svg g.csm{cursor:pointer}
+#score svg g.csm:hover rect.csh{fill:var(--sel)}
+#csm,#csb{position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;background:rgba(8,12,18,.55);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+#csm .card,#csb .card{background:var(--card);color:var(--fg);border:1px solid var(--ln);border-radius:14px;padding:14px;width:100%;max-width:560px;max-height:100%;overflow:auto;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#csm h3,#csb h3{margin:0 0 4px;font-size:17px}
+#csb textarea{width:100%;min-height:140px;box-sizing:border-box;border:1px solid var(--ln);border-radius:8px;background:var(--card);color:var(--fg);padding:8px;font:inherit;resize:vertical}
+#csb .hint{margin:2px 0 6px;line-height:1.5}
+#csb .cs-ex{margin:4px 0 6px;padding:6px 8px;border:1px dashed var(--ln);border-radius:8px;font-size:12px;color:var(--mut);white-space:pre-wrap}
+#csm .fld{display:block;font-size:12px;color:var(--mut);margin:8px 2px 2px}
+#csm input[type=text],#csm select{width:100%;min-height:42px;box-sizing:border-box;border:1px solid var(--ln);border-radius:8px;background:var(--card);color:var(--fg);padding:0 8px;font:inherit}
+#csm .chk{display:flex;align-items:center;gap:8px;min-height:40px;margin:8px 0 0;font-size:14px;color:var(--fg)}
+#csm .chk input{width:18px;height:18px;margin:0}
+@media (max-width:420px){.modes .mode{font-size:12.5px}.cspane .csrow button{padding:0 8px;font-size:13px}}
+/* 코드 시트 인쇄: SVG 안에 제목·정보가 이미 있으므로 상단 바(.hd)는 숨긴다(오선 악보 인쇄는 기존 그대로) */
+@media print{body.csmode .hd{display:none!important}body.csmode #msg{display:none!important}body.csmode #score svg rect.csh{fill:transparent!important}}
 </style></head><body>
 <div class="wrap hd">
 <!-- ① 상단 바 1줄: ▶ 재생 · 곡 제목(#ttl) · ⚙ 설정 · 📁 파일 ▾ 메뉴 -->
@@ -153,6 +181,11 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 <input id="sg" class="f" placeholder="가수" maxlength="40"><input id="lw" class="f" placeholder="작사" maxlength="40"><input id="cm" class="f" placeholder="작곡" maxlength="40"><input id="rh" class="f" list="rhl" placeholder="리듬·주법 (예: 칼립소)" maxlength="40"><datalist id="rhl"><option>칼립소</option><option>왈츠</option><option>쓰리핑거</option><option>투핑거</option><option>포핑거</option><option>아르페지오</option><option>보사노바</option><option>8비트 스트럼</option><option>16비트 스트럼</option><option>슬로우 발라드</option><option>셔플</option><option>레게</option></datalist><label>카포 <select id="cp" style="width:64px"><option value="0">없음</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></label><input id="nt" class="f" placeholder="연주 메모 (예: 엄지로 베이스 먼저)" maxlength="80"><label>가사 위치 <select id="lp" style="width:104px"><option value="n">음표 아래</option><option value="t">TAB 아래</option></select></label><label>음색 <select id="snd" style="width:104px"><option value="c">클래식 기타</option><option value="g">스틸 기타</option><option value="o">기존</option></select></label></div>
 </div>
 <div class="panel ui"><div class="wrap">
+<!-- 🎼/🎸 모드 전환: 오선 악보 ↔ 코드 시트(가사+코드). 고른 모드(S.mode)는 저장 파일에도 함께 들어간다 -->
+<div class="modes" role="tablist" aria-label="악보 모드">
+<button class="mode on" data-mode="staff" role="tab" aria-selected="true" title="오선 악보(음표) 모드">🎼 오선 악보</button>
+<button class="mode" data-mode="chord" role="tab" aria-selected="false" title="음표 없이 가사와 코드만 쓰는 코드 시트">🎸 코드 시트</button>
+</div>
 <!-- ② 작업 탭 3개: 고른 탭의 도구 줄(.tabpane)만 보여 준다 -->
 <div class="tabs" role="tablist" aria-label="작업 도구">
 <button class="tab on" data-tab="notes" role="tab" aria-selected="true">🎵 음표</button>
@@ -177,6 +210,12 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 <div class="tabpane" data-pane="bars" hidden>
 <div class="row" id="mkr"><span class="hint">마디 기호</span><button data-mk="rb">|: 시작</button><button data-mk="rf">:| 끝</button><button data-mk="v1">1.괄호</button><button data-mk="v2">2.괄호</button><button data-mk="sg">세뇨</button><button data-mk="cd">코다</button><button data-mk="tc">To Coda</button><button data-mk="fn">Fine</button><select id="mkj" aria-label="마디 끝 점프" style="width:auto"><option value="">점프 없음</option><option value="dc">D.C.</option><option value="dcF">D.C. al Fine</option><option value="dcC">D.C. al Coda</option><option value="ds">D.S.</option><option value="dsF">D.S. al Fine</option><option value="dsC">D.S. al Coda</option></select></div>
 <div class="row" id="mtsr"><label class="hint">마디 박자 <select id="mts" aria-label="선택한 마디의 박자" style="width:auto" disabled><option value="">기본(해제)</option><optgroup label="4분 기준"><option>1/4</option><option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>6/4</option><option>7/4</option></optgroup><optgroup label="2분 기준"><option>2/2</option><option>3/2</option><option>4/2</option></optgroup><optgroup label="8분 기준"><option>3/8</option><option>4/8</option><option>5/8</option><option>6/8</option><option>7/8</option><option>9/8</option><option>12/8</option></optgroup><optgroup label="16분 기준"><option>3/16</option><option>6/16</option><option>9/16</option><option>12/16</option></optgroup></select></label><span class="hint" id="mtsh">음표를 선택하면 그 마디의 박자를 바꿀 수 있습니다</span></div>
+</div>
+
+<!-- 🎸 코드 시트 도구 줄: 모드가 '코드 시트'일 때만 보인다 -->
+<div class="cspane" id="cspane" hidden>
+<div class="row csrow"><button id="csAdd" title="빈 마디를 하나 추가합니다">＋ 마디 추가</button><button id="csBr" title="줄을 바꿔 새 마디를 추가합니다">＋ 줄 바꿈</button><button id="csBulk" title="코드·가사·마디 기호를 글자로 한 번에 입력하거나 고칩니다">📋 일괄 입력</button></div>
+<div class="hint cs-hint">마디를 탭하면 코드·가사·마디 기호(도돌이·겹세로줄·섹션 라벨)·줄 바꿈을 고치거나 복제·삭제할 수 있습니다.</div>
 </div>
 
 <!-- ③ 옥타브 안내(.oct)와 건반(#kb): 기본은 접힘(hidden). 🎹 건반(#kbTog)을 누르면 펼쳐진다 -->
@@ -204,16 +243,61 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
  </div>
 </div>
 
+<!-- 코드 시트 마디 편집 모달: 마디를 탭하면 열린다 -->
+<div id="csm" hidden role="dialog" aria-modal="true" aria-labelledby="csmt">
+ <div class="card">
+  <h3 id="csmt">🎸 마디 편집</h3>
+  <label class="fld" for="csc">코드 (여러 개면 띄어쓰기 — 박자에 맞춰 나눠 배치)</label>
+  <input id="csc" type="text" placeholder="예: Em D" autocomplete="off" aria-label="마디의 코드">
+  <label class="fld" for="csl">가사</label>
+  <input id="csl" type="text" placeholder="예: 바람이 부는 것은" autocomplete="off" aria-label="마디의 가사">
+  <label class="fld" for="css">마디 기호</label>
+  <select id="css" aria-label="마디 기호"><option value="|">| (기본)</option><option value="|:">||: (시작 도돌이)</option><option value=":|">:|| (끝 도돌이)</option><option value="||">|| (겹세로줄)</option></select>
+  <label class="fld" for="cssec">섹션 라벨</label>
+  <input id="cssec" type="text" placeholder="예: 전주 · 간주 · 1절 · 후렴" autocomplete="off" aria-label="섹션 라벨">
+  <label class="chk"><input id="csbr" type="checkbox"> 이 마디 뒤에서 줄 바꿈</label>
+  <div class="row">
+   <button id="csOk" class="pri">저장</button>
+   <button id="csDup">복제</button>
+   <button id="csDel">삭제</button>
+   <button id="csX">닫기</button>
+  </div>
+ </div>
+</div>
+
+<!-- 코드 시트 일괄 입력 모달: 코드·가사·마디 기호를 글자로 한 번에 붙여넣어 마디로 변환 -->
+<div id="csb" hidden role="dialog" aria-modal="true" aria-labelledby="csbt">
+ <div class="card">
+  <h3 id="csbt">📋 코드 시트 일괄 입력</h3>
+  <div class="hint">마디는 | 로 나누고, [1절]·[전주] 같은 괄호는 섹션 라벨, [Em]은 코드입니다.</div>
+  <div class="cs-ex">예1) [1절]
+| Em 바람이 부는 것은 | D 더운 내 맘 삯여주려 |
+|: G 다시 그 길 위에서 | C 우리 함께 :|
+
+예2) [Em]바람이 [D]부는 것은   (가사 글자 사이에 [코드]를 끼워 넣기)</div>
+  <textarea id="cst" aria-label="코드 시트 텍스트" placeholder="여기에 붙여넣으세요.&#10;[1절]&#10;| Em 바람이 부는 것은 | D 더운 내 맘 삯여주려 |&#10;|: G 다시 그 길 위에서 | C 우리 함께 :|&#10;또는 [Em]바람이 [D]부는 것은"></textarea>
+  <div class="row">
+   <button id="csgo" class="pri">변환 (전체 바꾸기)</button>
+   <button id="csapp">뒤에 추가</button>
+   <button id="csbx">닫기</button>
+  </div>
+ </div>
+</div>
+
 <div id="score"></div>
 <div id="msg" class="ui" role="status"></div>
 <script>
 let RH=150;const $=s=>document.querySelector(s),SP=10,L=12;
 const DIA=[0,0,1,1,2,3,3,4,4,5,5,6],BLK=[0,1,0,1,0,0,1,0,1,0,1,0];
-let S={title:'',bpm:90,ts:'4/4',key:0,nv:1,notes:[]},sel=-1,dur=4,/* 기본 음 길이: 4분음표(=16분음표 4개) */oct=4,rep=false,ac=null,armed=0,cv=0,SPL=[],pt=[],live=[],playing=false,hl=-1,expW=0,selX=0,selY=-1;/* selX·selY: 선택한 음표의 화면 위치(말풍선 배치용) */
+let S={title:'',bpm:90,ts:'4/4',key:0,nv:1,notes:[],mode:'staff',cs:{m:[]}},sel=-1,dur=4,/* 기본 음 길이: 4분음표(=16분음표 4개) */oct=4,rep=false,ac=null,armed=0,cv=0,SPL=[],pt=[],live=[],playing=false,hl=-1,expW=0,selX=0,selY=-1;/* selX·selY: 선택한 음표의 화면 위치(말풍선 배치용) */
 let pen=false,pg=null;/* v2: pen=오선 입력 모드 / pg=진행 중인 오선 제스처 */
 try{const j=localStorage.getItem('sheet1');if(j)S=Object.assign(S,JSON.parse(j))}catch(e){}
 /* 길이 단위를 8분음표→16분음표로 바꿨으므로, 예전에 저장된 악보는 길이를 2배로 변환(한 번만) */
 if(!S.u16){S.notes.forEach(n=>n.d*=2);S.u16=1}
+/* v7: 예전에 저장된 악보에는 mode·cs가 없을 수 있으므로 기본값을 채워 둔다(있으면 그대로 유지) */
+if(S.mode!=='chord')S.mode='staff';
+if(!S.cs||!Array.isArray(S.cs.m))S.cs={m:[]};
+else S.cs.m=csCleanMeasures(S.cs.m);
 /* ===== 임시 필드 정리 · JSON 저장 도우미 =====
    쉼표 토글(음표→쉼표→다시 음표)을 위해 음표 객체에만 잠깐 붙여 두는 복원용 임시 필드입니다.
      · _rp  : 쉼표로 바꾸기 직전의 음높이(MIDI 번호) — '쉼표' 버튼을 다시 누르면 이 값으로 음표 복구
@@ -446,7 +530,7 @@ if(d===3||d===6||d===12)s+=`<circle cx="${cx+10}" cy="${Bb-22}" r="1.9" fill="${
  · 곡 첫머리 박자표와 같은 높이(분자 B0-21, 분모 B0-1)에 22px 굵은 글씨로 쓴다.
  · g.mts(data-ts)로 묶어 두어 다른 글자·음표와 구별하기 쉽게 했다. */
 function tsSvg(ts,x,B0){const[a,b]=String(ts||S.ts).split('/');return `<g class="mts" data-ts="${esc(ts)}"><text x="${x}" y="${B0-21}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(a)}</text><text x="${x}" y="${B0-1}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(b)}</text></g>`}
-function render(){if(!expW)STR=null;else if(!STR){STR=[];render();/* 1차 배치로 줄마다 끝 위치를 알아낸 뒤 */const mx=Math.max(...LE.map(v=>v||0));STR=LE.map((e,k)=>!LC[k]||!e||(k===LE.length-1&&e<.7*mx)?0:(mx-e)/LC[k])/* 짧은 줄은 음표 사이를 조금씩 넓혀 가장 긴 줄에 맞춤(마지막 줄이 훨씬 짧으면 그대로 둠) */}const W=expW||Math.max(300,$('#score').clientWidth),U=/* 한 마디 길이(16분음표 개수): 분자×16÷분모. 예) 6/8 → 12 */tsLen(S.ts),B=r=>r*RH+88,c='currentColor';
+function render(){if(S.mode==='chord'){renderChordSheet();return}/* v7: 코드 시트 모드이면 코드 시트를 그린다 */if(!expW)STR=null;else if(!STR){STR=[];render();/* 1차 배치로 줄마다 끝 위치를 알아낸 뒤 */const mx=Math.max(...LE.map(v=>v||0));STR=LE.map((e,k)=>!LC[k]||!e||(k===LE.length-1&&e<.7*mx)?0:(mx-e)/LC[k])/* 짧은 줄은 음표 사이를 조금씩 넓혀 가장 긴 줄에 맞춤(마지막 줄이 훨씬 짧으면 그대로 둠) */}const W=expW||Math.max(300,$('#score').clientWidth),U=/* 한 마디 길이(16분음표 개수): 분자×16÷분모. 예) 6/8 → 12 */tsLen(S.ts),B=r=>r*RH+88,c='currentColor';
 const bar=(x,r)=>`<line x1="${x}" x2="${x}" y1="${B(r)-40}" y2="${B(r)}" stroke="${c}" stroke-width="1.6"/>${S.tab?`<line x1="${x}" x2="${x}" y1="${B(r)+TT}" y2="${B(r)+TT+40}" stroke="${c}" stroke-width="1.6"/>`:''}`;
 const kk=Math.abs(S.key||0),kw=kk*9;SPL=spell();selY=-1;NI=[];NI2=[];P=[];HY=[];TB=S.tab?fingering():[];if(ed>=S.notes.length||sel<0)ed=-1;/* 범위 끝이 사라졌으면 해제 */RH=150+((S.nv||1)-1)*18+(S.tab?(S.lp==='t'?TH:TH-22):0);/* TAB을 켜면 줄 간격을 넓힘(가사를 음표 아래에 두면 조금 덜 필요) */TT=34+(S.tab&&S.lp!=='t'?(S.nv||1)*18:0);/* TAB 첫 줄 위치: 가사가 음표 아래(기본)면 가사 줄 수만큼 더 내려감 */let g='',r=0,x=84+kw,acc=0,mi=0,fy=-1,lim=U,curTs=S.ts,firstTs=S.ts,mLen=U,mFirst=0,plan=expW?layoutMeasures(W,kw):null,ends=[],cnt=[],RP=[];/* plan: 내보내기 때만 마디 단위로 줄을 나눈 배치표 *//* lim: 지금 마디의 길이. 첫 마디만 못갖춘마디 길이(S.pick), 이후는 그 마디 박자(curTs)의 길이(mLen) *//* curTs: 지금 마디에 적용 중인 박자(마디 첫 음표의 n.ts로 바뀜) / firstTs: 첫 마디 박자(첫 줄 박자표에 그림) / mFirst: 지금 마디의 첫 음표 번호 *//* fy: 선택(재생 중) 음표가 있는 줄의 y좌표 */
 S.notes.forEach((n,i)=>{const w=plan?plan.w[i]+((STR&&STR[plan.r[i]])||0):28+3*n.d;/* 음 길이에 비례한 가로 폭 */
@@ -484,7 +568,7 @@ bx.scrollTop=sv;/* 저장한 위치 복원 */
 if(fy>=0){if(fy<bx.scrollTop)bx.scrollTop=fy;else if(fy+RH+20>bx.scrollTop+bx.clientHeight)bx.scrollTop=fy+RH+20-bx.clientHeight}placeBub()}
 function sync(){const n=S.notes[sel];$('#chord').disabled=$('#lyr').disabled=!n;$('#chord').value=n?n.c:'';$('#lyr').value=n?gl(n,cv):'';buildVs();
 $('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동';$('#tab').classList.toggle('on',!!S.tab);mkSync();mtsSync();autoRec();
-document.querySelectorAll('#durs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===dur))}
+document.querySelectorAll('#durs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===dur));applyModeUI();/* v7: 모드(오선/코드 시트)에 맞춰 화면 구조를 맞춤 */}
 /* insertNote(i,n): i번 자리에 음표 n을 끼워 넣는다.
    · 원래 i번 자리에 있던 음표가 마디 박자 변경(n.ts)을 갖고 있으면, 박자 변경은 '마디 첫 음표'에 붙어야 하므로
      새로 들어온 음표로 그 n.ts를 물려준다(새 음표가 마디 첫 자리를 그대로 물려받으므로 결과가 유지된다). */
@@ -511,6 +595,8 @@ if(rep&&S.notes[sel]){delRestMemo(S.notes[sel]);S.notes[sel].p=m;if(tmo)S.notes[
        → 아래 기존 코드가 선택·범위(range) 처리·미리듣기를 합니다.
 */
 $('#score').addEventListener('pointerdown',e=>{
+ /* v7: 코드 시트 모드에서는 마디(g[data-mi])를 탭하면 그 마디 편집창을 연다 */
+ if(S.mode==='chord'){const g=e.target&&e.target.closest&&e.target.closest('[data-mi]');if(g)openCsEdit(+g.dataset.mi);return}
  const inSvg=!!(e.target&&e.target.closest&&e.target.closest('#score svg'));
  if(inSvg&&(pen||!e.target.closest('[data-i]'))){penStart(e);return}
  /* 여기부터는 기존 음표 선택 로직. 누른 요소의 data-i가 그 음표의 번호입니다. */
@@ -533,8 +619,8 @@ $('#kb').addEventListener('scroll',()=>{/* 건반을 밀어서 옥타브가 바�
 $('#chord').oninput=e=>{if(S.notes[sel]){snap('chord'+sel);S.notes[sel].c=e.target.value;render();save()}};/* 코드 칸에 이어 치는 동안은 한 단계로 합침 */
 $('#lyr').oninput=e=>{const n=S.notes[sel];if(n){snap('lyr'+sel+':'+cv);sl(n,cv,e.target.value);render();save()}};
 $('#lyr').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sel=Math.min(sel+1,S.notes.length-1);all();$('#lyr').focus()}};
-$('#ttl').oninput=e=>{snap('ttl');S.title=e.target.value;save()};
-$('#bpm').oninput=e=>{snap('bpm');S.bpm=Math.min(200,Math.max(40,+e.target.value||90));save()};
+$('#ttl').oninput=e=>{snap('ttl');S.title=e.target.value;if(S.mode==='chord')renderChordSheet();save()};/* v7: 코드 시트 모드에서는 제목이 시트 머리말에 그려지므로 바로 다시 그림 */
+$('#bpm').oninput=e=>{snap('bpm');S.bpm=Math.min(200,Math.max(40,+e.target.value||90));if(S.mode==='chord')renderChordSheet();save()};/* v7: 코드 시트 머리말의 빠르기 갱신 */
 $('#ts').onchange=e=>{snap();S.ts=e.target.value;all()};
 /* ===== 이음줄·붙임줄: 음표 n.sl개 뒤의 음표까지 곡선으로 잇는다. 같은 음끼리면 붙임줄(재생 때도 소리가 이어짐) ===== */
 function slurSvg(ends,kw,W){const N=S.notes,c='currentColor';let s='';
@@ -684,7 +770,7 @@ try{const a=ctx(),u=15/S.bpm,/* 16분음표 1개의 길이(초): 4분음표=60/�
 const EV=[];playOrder().forEach(i=>{const n=S.notes[i],l=n.d*u;EV.push({i,t});/* 재생한 음표와 시각 기록(코드 연주용) */let L2=l;for(let q=i;isTie(q+1);q++)L2+=S.notes[q+1].d*u;/* 붙임줄로 이어진 음은 다시 튕기지 않고 길게 */if(n.p!=null&&!isTie(i))tone(n.p,t,L2*lg);(n.x||[]).forEach(pp=>tone(pp,t,(n.xl!=null?n.xl*u:L2)*lg));/* 쌓은 음은 n.xl이 있으면 그 길이로(2성부) *//* 화음이면 쌓은 음도 함께 */pt.push(setTimeout(()=>{hl=i;render()},(t-a.currentTime)*1000));t+=l});playChords(EV,t,u);
 pt.push(setTimeout(stop,(t-a.currentTime)*1000+900))}catch(e){playing=false}};
 $('#clr').onclick=()=>{const b=$('#clr');if(!armed){armed=1;b.textContent='한 번 더 누르면 지움';setTimeout(()=>{armed=0;b.textContent='새 악보'},3000);return}
-armed=0;b.textContent='새 악보';snap();S.notes=[];S.nv=1;cv=0;S.title='';S.sg=S.lw=S.cm=S.rh=S.nt='';S.cp=0;$('#cp').value=0;['sg','lw','cm','rh','nt'].forEach(k=>$('#'+k).value='');$('#ttl').value='';sel=-1;all()};/* 새 악보 지우기도 Undo로 되살릴 수 있게 지우기 직전 스냅샷 */
+armed=0;b.textContent='새 악보';snap();S.notes=[];S.nv=1;cv=0;S.title='';S.sg=S.lw=S.cm=S.rh=S.nt='';S.cp=0;$('#cp').value=0;['sg','lw','cm','rh','nt'].forEach(k=>$('#'+k).value='');$('#ttl').value='';S.cs={m:[]};csSel=-1;/* v7: 코드 시트도 함께 비움(모드는 유지) */sel=-1;all()};/* 새 악보 지우기도 Undo로 되살릴 수 있게 지우기 직전 스냅샷 */
 $('#ky').onchange=e=>{snap();S.key=+e.target.value;all()};
 $('#pk').onchange=e=>{snap();S.pick=+e.target.value;all()};/* 못갖춘마디 길이 선택(16분음표 개수, 0=없음) */
 $('#vs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.dataset.v==='+'){snap();S.nv=(S.nv||1)+1;cv=S.nv-1}else cv=+b.dataset.v;all()});
@@ -704,34 +790,45 @@ async function saveFile(name,data){/* 저장: 앱의 '다운로드' 기능(windo
   msg(name+' 내려받기를 시작했습니다');
  }catch(e){if(!e||e.code!=='declined')msg('저장하지 못했습니다 ('+((e&&e.code)||'오류')+')')}
 }
+/* sheetHasContent(): 지금 모드에서 내보낼 내용이 있는가(오선 악보는 음표, 코드 시트는 마디 내용) */
+function sheetHasContent(){return S.mode==='chord'?csHasContent():!!S.notes.length}
+function sheetEmptyMsg(){return S.mode==='chord'?'저장할 코드 시트가 비어 있습니다':'저장할 악보가 비어 있습니다'}
 function makeCanvas(){/* 악보(+제목)를 흰 배경 캔버스 그림으로 만들어 돌려준다 */
  expW=EXP_W;render();/* 1) 종이처럼 고정 폭으로 다시 그림 */
  const svg=$('#score svg'),w=+svg.getAttribute('width'),h=+svg.getAttribute('height');
+ /* v7: 코드 시트일 때 PDF 쪽 나눔에 쓸 줄 경계(내보내기 폭 기준 y좌표들)를 미리 기억해 둔다 */
+ const bounds=S.mode==='chord'?CS_BOUNDS.slice():[];
  /* 2) 화면용 색 변수를 인쇄용 고정 색(흰 바탕·검정 글자)으로 바꾼 SVG 문자열 */
  const src=new XMLSerializer().serializeToString(svg).replace(/var\(--card\)/g,'#fff').replace(/var\(--sel\)/g,'rgba(0,0,0,0)').replace(/var\(--mut\)/g,'#666').replace(/currentColor/g,'#000').replace('<svg','<svg font-family="system-ui,Apple SD Gothic Neo,Noto Sans KR,sans-serif"');
  expW=0;render();/* 3) 화면은 원래 폭으로 복구 */
- const cr=[['가수',S.sg],['작사',S.lw],['작곡',S.cm]].filter(a=>a[1]).map(a=>a[0]+'  '+a[1]),/* 오른쪽에 들어갈 작품 정보 줄들 */lf=[S.rh&&'리듬  '+S.rh,S.cp>0&&'카포  '+S.cp+'프렛',S.nt].filter(Boolean),/* 왼쪽에 들어갈 연주 정보 줄들 */ml=Math.max(cr.length,lf.length),T=(S.title?56:8)+(ml?ml*22+(S.title?4:16):0)+12;/* 위쪽 제목·정보 영역 높이 */
+ const isChord=S.mode==='chord'; /* v7: 코드 시트 SVG에는 제목·정보 머리말이 이미 안에 들어 있으므로 캔버스에 따로 그리지 않는다 */
+ const cr=[['가수',S.sg],['작사',S.lw],['작곡',S.cm]].filter(a=>a[1]).map(a=>a[0]+'  '+a[1]),/* 오른쪽에 들어갈 작품 정보 줄들 */lf=[S.rh&&'리듬  '+S.rh,S.cp>0&&'카포  '+S.cp+'프렛',S.nt].filter(Boolean),/* 왼쪽에 들어갈 연주 정보 줄들 */ml=Math.max(cr.length,lf.length),T=isChord?0:(S.title?56:8)+(ml?ml*22+(S.title?4:16):0)+12;/* 위쪽 제목·정보 영역 높이(코드 시트는 0) */
  return new Promise((ok,no)=>{const img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=w*SC;c.height=(h+T)*SC;const g=c.getContext('2d');
    g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);/* 흰 배경 */
-   if(S.title){g.fillStyle='#000';g.font='700 '+(26*SC)+'px system-ui,sans-serif';g.textAlign='center';g.fillText(S.title,c.width/2,40*SC)}/* 제목(가운데 위) */
-   g.font=(14*SC)+'px system-ui,sans-serif';g.textAlign='right';g.fillStyle='#333';cr.forEach((t,k)=>g.fillText(t,(w-24)*SC,((S.title?66:28)+k*22)*SC));g.textAlign='left';lf.forEach((t,k)=>g.fillText(t,24*SC,((S.title?66:28)+k*22)*SC));/* 리듬·카포·메모(왼쪽) *//* 가수·작사·작곡(오른쪽, 제목 아래) */
+   if(!isChord){/* 오선 악보: 기존처럼 캔버스 위쪽에 제목·정보를 그린다 */
+    if(S.title){g.fillStyle='#000';g.font='700 '+(26*SC)+'px system-ui,sans-serif';g.textAlign='center';g.fillText(S.title,c.width/2,40*SC)}/* 제목(가운데 위) */
+    g.font=(14*SC)+'px system-ui,sans-serif';g.textAlign='right';g.fillStyle='#333';cr.forEach((t,k)=>g.fillText(t,(w-24)*SC,((S.title?66:28)+k*22)*SC));g.textAlign='left';lf.forEach((t,k)=>g.fillText(t,24*SC,((S.title?66:28)+k*22)*SC));/* 리듬·카포·메모(왼쪽) *//* 가수·작사·작곡(오른쪽, 제목 아래) */
+   }
    g.drawImage(img,0,T*SC,w*SC,h*SC);/* 악보 그림 */
-   ok({c,T})};
+   ok({c,T,bounds})};
   img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src)})
 }
 async function exportPng(){/* PNG 그림 파일로 저장 */
- if(!S.notes.length){msg('저장할 악보가 비어 있습니다');return}
+ if(!sheetHasContent()){msg(sheetEmptyMsg());return}
  try{const{c}=await makeCanvas();c.toBlob(b=>saveFile(fname()+'.png',b),'image/png')}catch(e){msg('그림을 만들지 못했습니다')}
 }
 async function exportPdf(){/* A4 PDF로 저장(길면 여러 쪽, 줄 중간은 자르지 않음) */
- if(!S.notes.length){msg('저장할 악보가 비어 있습니다');return}
+ if(!sheetHasContent()){msg(sheetEmptyMsg());return}
  const J=window.jspdf&&window.jspdf.jsPDF;if(!J){msg('PDF 도구를 불러오지 못했습니다. PNG로 저장해 주세요.');return}
- try{const{c,T}=await makeCanvas(),doc=new J({unit:'mm',format:'a4'}),
+ try{const{c,T,bounds}=await makeCanvas(),doc=new J({unit:'mm',format:'a4'}),
   ph=Math.floor(277*c.width/190),/* 한 쪽(여백 10mm 제외)에 들어가는 높이(px) */
   rowH=RH*SC;let y=0,first=true;
   while(y<c.height){let e=Math.min(c.height,y+ph);
-   if(e<c.height){e=T*SC+Math.floor((e-T*SC)/rowH)*rowH;/* 줄 경계에 맞춰 자름 */if(e<=y)e=Math.min(c.height,y+ph)}
+   if(e<c.height){
+    if(bounds&&bounds.length){/* v7: 코드 시트는 줄 경계(bounds)에서 자름 */const bs=bounds.map(b=>b*SC).filter(v=>v>y&&v<=y+ph);if(bs.length)e=bs[bs.length-1];}
+    else e=T*SC+Math.floor((e-T*SC)/rowH)*rowH;/* 오선 악보: 줄 경계에 맞춰 자름 */
+    if(e<=y)e=Math.min(c.height,y+ph)}
    const p=document.createElement('canvas');p.width=c.width;p.height=e-y;
    p.getContext('2d').drawImage(c,0,y,c.width,e-y,0,0,c.width,e-y);/* 이번 쪽 조각 */
    if(!first)doc.addPage();first=false;
@@ -776,13 +873,23 @@ function layoutMeasures(W,kw){
   pf=f;part.forEach(m=>m.forEach(i=>{w[i]=(28+3*N[i].d)*f+(ex[i]||0);r[i]=k}))});
  return{w,r}}
 /* ===== 작품 정보(가수·작사·작곡) 입력: 저장과 초기값 표시 ===== */
-['sg','lw','cm','rh','nt'].forEach(k=>{$('#'+k).value=S[k]||'';$('#'+k).oninput=e=>{snap(k);S[k]=e.target.value;save()}});/* 가수·작사·작곡·리듬·메모(글자 입력은 한 단계로 합침) */
-$('#cp').value=S.cp||0;$('#cp').onchange=e=>{snap();S.cp=+e.target.value;all()};
+['sg','lw','cm','rh','nt'].forEach(k=>{$('#'+k).value=S[k]||'';$('#'+k).oninput=e=>{snap(k);S[k]=e.target.value;if(S.mode==='chord')renderChordSheet();save()}});/* 가수·작사·작곡·리듬·메모(글자 입력은 한 단계로 합침). v7: 코드 시트 머리말에도 바로 반영 */
+$('#cp').value=S.cp||0;$('#cp').onchange=e=>{
+ snap();
+ const nv=+e.target.value,d=nv-(S.cp||0);S.cp=nv;/* d: 바뀐 카포 프렛 차이 */
+ /* v7: 카포를 바꾸면 코드 시트의 모든 마디 코드도 바뀐 카포 차이만큼 함께 조옮김한다(실시간 반영).
+    오선 악보의 음표·TAB은 기존처럼 그대로 둔다(기존 기능 유지). */
+ if(d&&S.cs&&Array.isArray(S.cs.m))S.cs.m.forEach(m=>(m.ch||[]).forEach(h=>{if(h&&h.c)h.c=transposeChord(h.c,d)}));
+ all();
+};
 $('#lp').value=S.lp||'n';$('#lp').onchange=e=>{snap();S.lp=e.target.value;all()};/* TAB을 켰을 때 가사를 음표 아래/TAB 아래 중 어디에 둘지 *//* 카포: 바꾸면 TAB 프렛 숫자가 다시 계산됨 */
 /* ===== 조옮김: 모든 음·코드·조표를 st반음 옮긴다 ===== */
 function tc(s,st){/* 코드 이름 속의 밬음(루트·베이스)을 st반음 옮긴다. 새 조가 플랫 계열이면 플랫으로 표기 */
  const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],NM={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
  return s.replace(/[A-G][#b]?/g,m=>{let p=NM[m[0]]+(m[1]==='#'?1:m[1]==='b'?-1:0);p=((p+st)%12+12)%12;return(S.key<0?FL:SH)[p]})}
+/* transposeChord(name, st): 코드 이름(name)의 루트·베이스를 st반음 옮긴 새 코드 이름을 돌려준다.
+   기존 tc()와 같은 규칙(새 조 S.key가 플랫 계열이면 플랫 표기)을 쓰며, 코드 시트 조옮김·카포 이동에 쓴다. */
+function transposeChord(name,st){return tc(String(name||''),st)}
 function transpose(st){
  snap();/* 조옮김 전 스냅샷 1회 */
  const pc=(((S.key||0)*7+st)%12+12)%12;let k=(pc*7)%12;if(k>6)k-=12;/* 새 조의 으뜩음→샵/플랫 개수(5도권 위치) */
@@ -790,6 +897,9 @@ function transpose(st){
  S.notes.forEach(n=>{if(n.p!=null)n.p=Math.min(96,Math.max(36,n.p+st));if(n.x)n.x=n.x.map(v=>Math.min(96,Math.max(36,v+st)));if(n.c)n.c=tc(n.c,st);
   /* 쉼표로 바꾸며 기억해 둔 원래 음높이(_rp·_rx)도 같이 옮겨야 나중에 음표로 복구했을 때 새 조와 맞는다 */
   if(n._rp!=null)n._rp=Math.min(96,Math.max(36,n._rp+st));if(n._rx)n._rx=n._rx.map(v=>Math.min(96,Math.max(36,v+st)))});
+ /* v7: 코드 시트 모드의 모든 마디 코드도 같은 반음 수만큼 실시간 조옮김한다
+    (S.key가 이미 새 조로 바뀐 뒤이므로 transposeChord가 새 조의 샵/플랫 표기를 따른다) */
+ if(S.cs&&Array.isArray(S.cs.m))S.cs.m.forEach(m=>(m.ch||[]).forEach(h=>{if(h&&h.c)h.c=transposeChord(h.c,st)}));
  all();msg('조옮김 '+(st>0?'+':'')+st+'반음')}
 $('#tup').onclick=()=>transpose(1);$('#tdn').onclick=()=>transpose(-1);
 /* ===== 가사 모드: 가사·코드를 입력할 때 건반·도구를 숨겨 악보가 잘 보이게 한다 ===== */
@@ -871,7 +981,9 @@ function placeBub(){/* 선택한 음표 아래에 말풍선을 붙인다(내보�
 function fillFields(){/* 불러온 데이터를 입력칸들에 반영 */
  $('#ttl').value=S.title||'';$('#bpm').value=S.bpm||90;$('#ts').value=S.ts||'4/4';if($('#ts').value!==S.ts)S.ts='4/4';
  $('#ky').value=S.key||0;$('#pk').value=S.pick||0;['sg','lw','cm','rh','nt'].forEach(k=>$('#'+k).value=S[k]||'');$('#cp').value=S.cp||0;$('#lp').value=S.lp||'n'}
-$('#sv').onclick=()=>{if(!S.notes.length){msg('저장할 악보가 비어 있습니다');return}saveFile(fname()+'.json',cleanJSON(S))};/* 편집용 파일로 저장(쉼표 복원용 임시 필드 _rp 등은 cleanJSON이 빼고 저장) */
+$('#sv').onclick=()=>{/* v7: 코드 시트 모드에서는 코드 시트 내용이 있으면 저장(오선 음표가 없어도 됨). S.mode·S.cs가 JSON에 그대로 들어간다 */
+ if(S.mode==='chord'?!csHasContent():!S.notes.length){msg(S.mode==='chord'?'저장할 코드 시트가 비어 있습니다':'저장할 악보가 비어 있습니다');return}
+ saveFile(fname()+'.json',cleanJSON(S))};/* 편집용 파일로 저장(쉼표 복원용 임시 필드 _rp 등은 cleanJSON이 빼고 저장) */
 /* #opn·#open 핸들러(JSON + MusicXML)는 아래 v2 블록에 있음 */
 /* ===== 범위(블록) 편집: 범위 버튼 → 다른 음표 탭 → 복사·붙임·반음/옥타브 이동·삭제 ===== */
 function rangeAct(k){/* 말풍선의 범위 관련 버튼 처리. 여기서 처리했으면 true. 데이터를 바꾸는 가지는 바꾸기 직전에 snap()으로 Undo 1단계를 쌓는다 */
@@ -905,14 +1017,22 @@ function pf(name,tn){/* 사용자가 적은 코드 이름에서 으뜸음 기준
  return{o:((b-tn)%12+12)%12,q:/^(7|9|11|13)/.test(m[3])?'7':''}}
 function pool(mood,minor,easy){/* 분위기에 따른 후보 코드들. o: 으뜸음에서의 거리 */
  const t=(o,q)=>({o,q,t:QT[q]}),L=[t(0,''),t(2,'m'),t(4,'m'),t(5,''),t(7,''),t(9,'m')];/* 기본: I ii iii IV V vi */
- if(mood!=='b')L.push(t(0,'maj7'),t(2,'m7'),t(4,'m7'),t(5,'maj7'),t(7,'7'),t(9,'m7'));/* 풍부·재즈풍: 7th 코드 추가 */
+ const add=(o,q)=>{if(!L.some(c=>c.o===o&&c.q===q))L.push(t(o,q))};/* 같은 (o,q)가 이미 있으면 중복 추가하지 않음 */
+ if(mood!=='b')L.push(t(0,'maj7'),t(2,'m7'),t(4,'m7'),t(5,'maj7'),t(9,'m7'));/* 풍부·재즈풍: 7th 코드 추가 */
+ /* v7: '기본' 모드에서도 5도 도미넌트7을 후보에 포함한다(장조 G7 = t(7,'7'), 단조 E7 = t(4,'7')).
+    다른 7th(Cmaj7·Fmaj7·m7 등)는 예전처럼 기본 모드에서는 후보에 넣지 않아 과도하게 나오지 않는다. */
+ add(minor?4:7,'7');
  if(easy&&mood==='b')L.push(t(5,'maj7'),t(9,'m7'),t(2,'m7'));/* 쉬운 코드 우선(기본 분위기): F 대신 Fmaj7처럼 잡기 쉬운 대체 코드를 후보에 추가 */
- if(minor){L.push(t(4,''));if(mood!=='b')L.push(t(4,'7'))}/* 단조: 으뜸(Am)으로 향하는 E·E7 */
- if(mood==='j')[[2,'7'],[9,'7'],[4,'7'],[10,'7']].forEach(([o,q])=>{if(!L.some(c=>c.o===o&&c.q===q))L.push(t(o,q))});/* 재즈풍: 다른 코드로 향하는 도미넌트(II7·VI7·III7·♭VII7) */
+ if(minor){L.push(t(4,''));add(4,'7')}/* 단조: 으뜸(Am)으로 향하는 E·E7(기본 모드에서도 E7 포함) */
+ if(mood==='j')[[2,'7'],[9,'7'],[4,'7'],[10,'7']].forEach(([o,q])=>add(o,q));/* 재즈풍: 다른 코드로 향하는 도미넌트(II7·VI7·III7·♭VII7) */
  return L}
 function prior(c,minor,mood){/* 자주 쓰이는 코드에 주는 작은 가산점 */
  let p=(minor?{9:.3,4:.25,2:.25,0:.1,5:.1,7:.1}:{0:.3,5:.25,7:.25,9:.2,2:.1})[c.o]||0;
  if((c.q==='7'||c.q==='maj7'||c.q==='m7')&&mood!=='b')p+=.15;/* 7th 코드는 약간 우대 */
+ /* v7: 기본 모드에서도 5도 도미넌트7(V7·E7)에는 작은 가산점을 준다.
+    → 멜로디 적합도가 같다면 3화음 V보다 V7이 앞서고(동점 방지), 아래 base()의 마무리 가산점·trn()의
+      해결 보너스(V7→I)와 합쳐지면 마지막 바로 앞 마디·V→I 자리에서 V7이 자연스럽게 우선 선택된다. */
+ if(mood==='b'&&c.q==='7'&&(minor?c.o===4:c.o===7))p+=.12;
  if(c.q==='7'&&c.o!==7&&!(minor&&c.o===4))p-=.3;/* 보조 도미넌트는 멜로디가 받쳐 줄 때만 고르도록 감점 */
  return p}
 function fitOf(c,tn,lo,hi){/* lo~hi 멜로디가 코드 구성음에 얼마나 들어맞는지(0~1.2). 긴 음·첫 음일수록 비중이 큼 */
@@ -934,7 +1054,9 @@ function chordPlan(){/* 곡 전체에서 마디별 최적 코드 경로를 계�
   if(easy&&!EZ.has(tc('C',tn+c.o)+c.q))v-=1;/* 쉬운 코드 우선: 세하 코드는 감점 */
   if(k===0&&c.o===ton)v+=.5;/* 곡의 처음은 으뜸 화음 */
   if(k===WL.length-1&&c.o===ton)v+=1.5;/* 곡의 끝도 으뜸 화음 */
-  if(k===WL.length-2&&c.o===dom)v+=.6;/* 끝 바로 앞은 딸림 화음(V→I 마무리) */
+  /* v7: 끝 바로 앞 마디의 딸림 화음(V→I 마무리)에서 기본 모드일 때는 도미넌트7(V7·E7)을 조금 더 우선한다.
+     (여기에 trn()의 '도미넌트7이 5도 아래로 풀리면 +.6' 보너스가 더해져 V7이 3화음 V보다 확실히 앞선다) */
+  if(k===WL.length-2&&c.o===dom)v+=(mood==='b'&&c.q==='7')?.9:.6;
   return v};
  const nodes=WL.map((w,k)=>{const f=N[w.lo].c;
   if(f){const r=pf(f,tn)||{o:0,q:''};return[{o:r.o,q:r.q,name:f,fixed:1,s:0}]}/* 이미 적힌 코드는 그대로(진행 기준으로만 사용) */
@@ -1016,7 +1138,7 @@ function setTab(t){
     b.setAttribute('aria-selected',on?'true':'false');
   });
   /* 탭 내용: 고른 탭의 .tabpane만 hidden을 풀고 나머지는 숨긴다 */
-  document.querySelectorAll('.tabpane').forEach(p=>{p.hidden=p.dataset.pane!==t});
+  document.querySelectorAll('.tabpane').forEach(p=>{p.hidden=(S.mode==='chord')||p.dataset.pane!==t});/* 코드 시트 모드에서는 탭 내용을 모두 숨김 */
   /* 탭을 바꾼 직후에도 선택된 음표·음 길이·TAB·코드 후보 같은 표시가
      현재 상태와 어긋나지 않도록 sync()로 버튼·입력칸을 다시 맞춘다 */
   sync();
@@ -1039,6 +1161,389 @@ function setKb(open){
   render();/* 펼침으로 악보 높이가 달라지므로 한 번 다시 그린다 */
 }
 $('#kbTog').onclick=()=>setKb($('#kb').hidden);
+
+/* ============================================================
+   v7 추가: 🎸 코드 시트(가사+코드) 모드
+   ------------------------------------------------------------
+   [무엇을 하나요]
+     오선에 음표를 그리지 않고, 멜로디를 이미 아는 노래(통기타 반주용 가요·포크 등)를
+     '마디 | 가사 위 굵은 코드 | 가사 | 마디 기호(도돌이·겹세로줄·섹션 라벨)'만으로
+     빠르고 깔끔하게 만들고 보는 모드입니다. 기존 오선 악보 기능은 하나도 줄지 않고 그대로입니다.
+
+   [데이터 구조]  S.mode = 'staff' | 'chord'  /  S.cs = { m:[마디...] }
+     마디 객체 하나:
+       ch : [{ c:'Em', b:0, p:0 }, ...]
+            c = 코드 이름(예: 'Em', 'D', 'G7', 'C/G')
+            b = 박 위치(0부터 시작하는 '박' 단위. 예: 4/4에서 0, 2 …) — 가사가 없는 마디의 코드 배치에 사용
+            p = 가사 글자 위치(0부터 시작하는 글자 인덱스) — 가사 위에 코드를 맞춰 놓을 때 사용(없으면 null)
+       ly  : '바람이 부는 것은'          — 가사 한 줄
+       sym : '|' | '|:' | ':|' | '||'    — 마디 기호
+                '|'  기본 마디선
+                '|:' 시작 도돌이표(||:) — 이 마디의 왼쪽 경계에 그린다
+                ':|' 끝 도돌이표(:||)   — 이 마디의 오른쪽 경계에 그린다
+                '||' 겹세로줄(||)       — 이 마디의 오른쪽 경계에 그린다
+       sec : ''                          — 섹션 라벨(예: '전주', '간주', '1절', '후렴')
+       br  : false                       — 이 마디 뒤에서 줄을 바꿀지(줄 바꿈)
+       rb  : 1 (선택)                    — 한 마디가 시작 도돌이와 끝 도돌이를 함께 가질 때(||: … :||)의 시작 표시
+   [기존 기능과의 연동]
+     · 조옮김(#tup/#tdn) → transpose()가 S.cs의 모든 코드도 transposeChord()로 함께 옮김
+     · 카포(#cp) 변경 → 바뀐 카포 차이만큼 S.cs의 모든 코드를 함께 옮김
+     · Undo(↩) → 마디 추가·편집·삭제·복제·일괄 변환 모두 snap() 후 바꾸므로 그대로 되돌려짐
+     · 저장/불러오기 → S.mode·S.cs가 JSON에 그대로 포함되고, 다시 열면 그 모드로 열림
+     · PNG/PDF/인쇄 → renderChordSheet가 만든 SVG를 기존 내보내기·인쇄 경로가 그대로 사용
+   ============================================================ */
+let csSel=-1; /* 코드 시트에서 마지막으로 탭한(편집 중인) 마디 번호. -1이면 선택 없음 */
+/* 코드 시트 렌더 상수: 좌우 여백 · 마디 안 여백 · 글자 폭(px) · 코드행/가사행 높이 · 섹션 라벨 높이 · 줄 사이 여백 · 한 줄 가사 최대 글자 수 */
+const CS_MARGIN=22,CS_PAD=10,CS_CHARW=15,CS_CH_H=22,CS_LY_H=24,CS_SEC_H=20,CS_LINE_GAP=16,CS_MAXCPR=40;
+let CS_BOUNDS=[]; /* 내보내기(PDF) 쪽 나눔에 쓰려고 마지막 코드 시트 렌더의 '줄 아래 경계' y좌표들을 기억 */
+/* csBeats(): 지금 박자(S.ts)에서 한 마디의 박 수(분자). 코드를 박자 위치에 나눠 놓을 때 쓴다. 예) 4/4→4, 3/4→3, 6/8→6 */
+function csBeats(){const a=String(S.ts||'4/4').split('/'),n=+a[0];return n>0?n:4}
+/* csHasContent(): 코드 시트에 저장할 내용이 있는가(빈 시트를 저장·내보내지 않게) */
+function csHasContent(){return !!(S.cs&&Array.isArray(S.cs.m)&&S.cs.m.some(m=>(m.ch&&m.ch.some(q=>q&&q.c))||(m.ly&&m.ly.trim())))}
+/* csKeyName(k): 조표 개수 S.key(5도권 -6~+6) → 사람이 읽는 조 이름 */
+const CS_KEYS={'-6':'G♭','-5':'D♭','-4':'A♭','-3':'E♭','-2':'B♭','-1':'F','0':'C','1':'G','2':'D','3':'A','4':'E','5':'B','6':'F♯'};
+function csKeyName(k){return CS_KEYS[String(k||0)]||'C'}
+/* csFmtChord(s): 사용자가 적은 코드 이름을 앱 표기로 다듬는다(앞 글자 대문자, ♯/♭ → #/b) */
+function csFmtChord(s){return String(s||'').trim().replace(/^([a-g])/,m=>m.toUpperCase()).replace(/♯/g,'#').replace(/♭/g,'b')}
+/* CS_CHORD_RE: 코드 이름인지 가려내는 정규식(예: C, Am, G7, Fmaj7, Bm7b5, Dsus4, Cadd9, G/B, A7sus4 …) */
+const CS_CHORD_RE=/^[A-G][#b♯♭]?(?:maj7?|min7?|mM7|m7b5|m7?|madd9|dim7?|aug|\+|sus[24]?|add\d+|M7?|[#b♯♭]?(?:13|11|9|7|6|5)|°|ø|\([^)]*\))*(?:\/[A-G][#b♯♭]?)?$/;
+/* csIsChord(s): s가 코드 이름 모양인가. [1절]·[전주] 같은 섹션 라벨과 [Em] 같은 코드를 구별할 때 쓴다 */
+function csIsChord(s){return CS_CHORD_RE.test(String(s||'').trim())}
+/* csCleanMeasures(ms): 불러온 마디 배열을 안전한 모양으로 맞춘다(옛 파일·빠진 필드·잘못된 값 방어) */
+function csCleanMeasures(ms){
+ const beats=csBeats();
+ return (Array.isArray(ms)?ms:[]).map(m=>{
+  const o={ch:[],ly:String((m&&m.ly)||''),sym:'|',sec:String((m&&m.sec)||''),br:!!(m&&m.br)};
+  if(m&&['|','|:',':|','||'].includes(m.sym))o.sym=m.sym;
+  if(m&&m.rb)o.rb=1;
+  const lyL=o.ly.length,arr=(Array.isArray(m&&m.ch)?m.ch:[]).filter(q=>q&&q.c);
+  o.ch=arr.map((q,k)=>({c:String(q.c),
+   b:(typeof q.b==='number'&&isFinite(q.b))?q.b:(arr.length>1?Math.round(k*beats/arr.length*2)/2:0),
+   p:(q.p==null?null:Math.max(0,Math.min(lyL,Math.round(q.p))))}));
+  o.ch.sort((a,b)=>((a.p!=null?a.p:a.b)-(b.p!=null?b.p:b.b)));
+  return o;
+ });
+}
+/* ---------- 코드 시트 렌더링: 종이 기타 악보집처럼 SVG로 그린다 ---------- */
+/* csBarSvg(x,y0,y1,sym): 코드 시트의 세로 마디선 한 개를 그린다.
+     '|'  기본 한 줄
+     '|:' 시작 도돌이표(||:) — 굵은 선 + 가는 선 + 점(오른쪽)
+     ':|' 끝 도돌이표(:||)   — 점(왼쪽) + 가는 선 + 굵은 선
+     '||' 겹세로줄(||)       — 가는 두 줄
+   g.csbar[data-bs]로 감싸 두어 테스트·스타일에서 구별하기 쉽게 했다. */
+function csBarSvg(x,y0,y1,sym){
+ const c='currentColor',ln=(xx,w)=>`<line x1="${xx}" x2="${xx}" y1="${y0}" y2="${y1}" stroke="${c}" stroke-width="${w}"/>`,
+  dots=xx=>[0.28,0.72].map(t=>`<circle cx="${xx}" cy="${(y0+(y1-y0)*t).toFixed(1)}" r="1.8" fill="${c}"/>`).join('');
+ if(sym==='|:')return `<g class="csbar" data-bs="|:">${ln(x-3.5,3.2)}${ln(x+0.5,1.2)}${dots(x+5.5)}</g>`;
+ if(sym===':|')return `<g class="csbar" data-bs=":|">${dots(x-5.5)}${ln(x-0.5,1.2)}${ln(x+3.5,3.2)}</g>`;
+ if(sym==='||')return `<g class="csbar" data-bs="||">${ln(x-1.5,1.2)}${ln(x+1.5,1.2)}</g>`;
+ return `<g class="csbar" data-bs="|">${ln(x,1.4)}</g>`;
+}
+/* renderChordSheet(): 코드 시트 전체를 SVG로 그려 #score에 넣는다.
+   [그리는 순서]
+     1) 머리말: 곡 제목(가운데·굵게), 박자·빠르기·조·카포·리듬, 가수·작사·작곡·메모
+     2) 마디마다 가사 행(긴 가사는 CS_MAXCPR 글자마다 줄바꿈)과 코드 위치(글자 위치 p 또는 박 위치 b)를 계산
+     3) 폭을 넘거나, 앞 마디가 줄 바꿈(br)이거나, 다음 마디에 섹션 라벨(sec)이 있으면 새 줄로 나눔
+     4) 줄마다 마디 폭을 늘려 줄 끝을 맞추고, 코드(굵게) → 가사 → 마디선(도돌이·겹세로줄 포함) 순으로 그림
+   내보내기(expW가 있을 때)도 같은 함수를 쓰므로 화면·PNG·PDF·인쇄 모양이 같다. */
+function renderChordSheet(){
+ const bx=$('#score');if(!bx)return;
+ const sv=bx.scrollTop; /* 다시 그리기 전 스크롤 위치 */
+ SPL=spell();selY=-1;if(ed>=0)ed=-1; /* 코드 시트에서는 오선 선택·말풍선 없음 */
+ const ms=(S.cs&&Array.isArray(S.cs.m))?S.cs.m:[];
+ if(csSel>=ms.length)csSel=-1;
+ const W=expW||Math.max(300,bx.clientWidth||300),avail=Math.max(120,W-CS_MARGIN*2),beats=csBeats(),c='currentColor';
+ let h='',y=0;
+ /* 1) 머리말(상단 곡 제목·박자·빠르기·조/카포 정보) */
+ if(S.title){h+=`<text x="${W/2}" y="30" text-anchor="middle" font-size="23" font-weight="800" fill="${c}">${esc(S.title)}</text>`;y=46}
+ const info=[`박자 ${esc(S.ts||'4/4')}`,`빠르기 ♩=${esc(String(S.bpm||90))}`,`조 ${esc(csKeyName(S.key))} · ${S.cp>0?'카포 '+S.cp+'프렛':'카포 없음'}`];
+ if(S.rh)info.push('리듬 '+esc(S.rh));
+ h+=`<text class="csmeta" x="${W/2}" y="${y+2}" text-anchor="middle" font-size="13" fill="${c}" opacity=".8">${info.join(' · ')}</text>`;y+=20;
+ const cred=[S.sg&&'가수 '+esc(S.sg),S.lw&&'작사 '+esc(S.lw),S.cm&&'작곡 '+esc(S.cm)].filter(Boolean);
+ if(cred.length){h+=`<text x="${W/2}" y="${y+2}" text-anchor="middle" font-size="12" fill="var(--mut)">${cred.join(' · ')}</text>`;y+=18}
+ if(S.nt){h+=`<text x="${W/2}" y="${y+2}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(S.nt)}</text>`;y+=18}
+ y+=12;
+ /* 2) 마디별 레이아웃 준비 */
+ const cpr=Math.max(8,Math.min(CS_MAXCPR,Math.floor((avail-CS_PAD*2)/CS_CHARW))); /* 한 행에 들어가는 최대 글자 수 */
+ const items=ms.map((m,mi)=>{
+  const ly=String(m.ly||''),rows=[];
+  if(ly.length){for(let i=0;i<ly.length;i+=cpr)rows.push(ly.slice(i,i+cpr))}else rows.push('');
+  const drawn=(m.ch||[]).filter(q=>q&&q.c).map(q=>({c:String(q.c),p:q.p,b:(typeof q.b==='number'&&isFinite(q.b))?q.b:0}))
+   .sort((a,b)=>((a.p!=null?a.p:a.b)-(b.p!=null?b.p:b.b))).map(q=>{
+    const p=q.p==null?0:Math.max(0,Math.min(ly.length,q.p));
+    const row=ly.length?Math.min(rows.length-1,Math.floor(p/cpr)):0;
+    const col=ly.length?(p-row*cpr):null; /* 가사가 없으면 col=null → 박 위치로 배치 */
+    return {c:q.c,row,col,b:q.b};
+   });
+  let cols=1;rows.forEach(r=>{cols=Math.max(cols,r.length)});
+  drawn.forEach(d=>{if(d.col!=null)cols=Math.max(cols,d.col+Math.min(10,Math.ceil(d.c.length*1.15)+1));else cols=Math.max(cols,Math.min(10,Math.ceil(d.c.length*1.15)+1))});
+  if(m.sec)cols=Math.max(cols,String(m.sec).length+2);
+  const natW=cols*CS_CHARW+CS_PAD*2,hgt=rows.length*(CS_CH_H+CS_LY_H)+(m.sec?CS_SEC_H:0);
+  return {m,mi,rows,drawn,cols,natW,hgt};
+ });
+ /* 3) 줄 나누기: 폭을 넘거나 · 앞 마디 br(줄 바꿈)이거나 · 이 마디에 섹션 라벨(sec)이 있으면 새 줄 */
+ const lines=[];let cur=[],curW=0;
+ items.forEach(it=>{
+  const needNew=cur.length>0&&(curW+it.natW>avail||!!it.m.sec||!!cur[cur.length-1].m.br);
+  if(needNew){lines.push(cur);cur=[];curW=0}
+  cur.push(it);curW+=it.natW;
+ });
+ if(cur.length)lines.push(cur);
+ /* 4) 줄별로 그리기 */
+ CS_BOUNDS=[];
+ lines.forEach(line=>{
+  const sum=line.reduce((s,it)=>s+it.natW,0)||1,f=avail/sum; /* 줄 폭에 맞춰 늘리거나 줄이는 배율 */
+  const bodyH=Math.max(...line.map(it=>it.hgt)),lineH=bodyH+CS_LINE_GAP;
+  let x=CS_MARGIN;const lineTop=y;
+  line.forEach((it,k)=>{
+   const mw=it.natW*f,m=it.m,innerW=Math.max(40,mw-CS_PAD*2),colW=innerW/it.cols;
+   const bottom=lineTop+bodyH;
+   h+=`<g class="csm${it.mi===csSel?' on':''}" data-mi="${it.mi}">`;
+   h+=`<rect class="csh" x="${x.toFixed(1)}" y="${lineTop}" width="${mw.toFixed(1)}" height="${bodyH}" rx="6" fill="${it.mi===csSel?'var(--sel)':'transparent'}"/>`;
+   let ry=lineTop;
+   if(m.sec){/* 섹션 라벨 [전주]·[1절] 등: 마디 왼쪽 위에 굵게 */
+    h+=`<text class="cssec" x="${(x+CS_PAD).toFixed(1)}" y="${ry+14}" font-size="13" font-weight="800" fill="${c}">[${esc(m.sec)}]</text>`;ry+=CS_SEC_H}
+   it.rows.forEach((rowStr,r)=>{
+    const top=ry+r*(CS_CH_H+CS_LY_H);
+    /* 가사 바로 위에 굵게 표시하는 코드(한 마디에 여러 개면 각자 위치에 맞춰 배치) */
+    it.drawn.filter(d=>d.row===r).forEach(d=>{
+     const cx=d.col!=null?x+CS_PAD+d.col*colW:x+CS_PAD+Math.max(0,Math.min(1,d.b/beats))*innerW;
+     h+=`<text class="cschord" x="${cx.toFixed(1)}" y="${top+16}" font-size="16" font-weight="800" fill="${c}">${esc(d.c)}</text>`;
+    });
+    if(rowStr)h+=`<text class="csly" x="${(x+CS_PAD).toFixed(1)}" y="${top+CS_CH_H+17}" font-size="15" fill="${c}" xml:space="preserve">${esc(rowStr)}</text>`;
+   });
+   h+='</g>';
+   /* 마디 오른쪽 경계: 이 마디의 기호(끝 도돌이 :| / 겹세로줄 ||) 또는 기본 |.
+      바로 다음 마디가 시작 도돌이(|: 또는 rb)면 그 경계는 다음 마디 쪽에서 한 번만 그린다. */
+   const rsym=(m.sym===':|'||m.sym==='||')?m.sym:'|',nxt=line[k+1],nextSR=!!(nxt&&(nxt.m.sym==='|:'||nxt.m.rb));
+   if(!nextSR)h+=csBarSvg(x+mw,lineTop,bottom,rsym);
+   else if(rsym!=='|')h+=csBarSvg(x+mw-5,lineTop,bottom,rsym); /* 앞 마디도 끝 도돌이면 조금 왼쪽에 함께 */
+   /* 줄 왼쪽 첫 마디의 시작 경계: 시작 도돌이(|: 또는 rb)면 ||: 아니면 | */
+   if(k===0)h+=csBarSvg(x,lineTop,bottom,(m.sym==='|:'||m.rb)?'|:':'|');
+   else if(m.sym==='|:'||m.rb){const pm=line[k-1].m,pe=(pm.sym===':|'||pm.sym==='||')?pm.sym:'|';h+=csBarSvg(x+(pe!=='|'?5:0),lineTop,bottom,'|:')} /* 줄 중간에서 시작 도돌이 */
+   x+=mw;
+  });
+  y+=lineH;CS_BOUNDS.push(y);
+ });
+ if(!ms.length){h+=`<text x="${W/2}" y="${y+50}" text-anchor="middle" font-size="14" fill="var(--mut)">🎸 코드 시트가 비어 있습니다 — ＋ 마디 추가 또는 📋 일괄 입력으로 시작하세요</text>`;y+=80}
+ bx.innerHTML=`<svg width="${W}" height="${Math.max(120,y+8)}" role="img" aria-label="코드 시트">${h}</svg>`;
+ bx.scrollTop=sv; /* 스크롤 위치 복원 */
+}
+
+/* ---------- 코드 시트 모드 전환 UI ---------- */
+/* applyModeUI(): S.mode에 맞춰 화면 구조를 바꾼다.
+     · 코드 시트 모드: 작업 탭(.tabs)과 오선용 탭 내용(.tabpane)은 숨기고 코드 시트 도구 줄(#cspane)을 보인다.
+     · 오선 악보 모드: 반대로 현재 작업 탭(curTab)의 내용만 보인다.
+   모드 버튼(.modes .mode)의 .on/aria-selected도 함께 맞춘다. */
+function applyModeUI(){
+ const cm=S.mode==='chord';
+ document.body.classList.toggle('csmode',cm); /* CSS(body.csmode)로 인쇄·탭 숨김 구분 */
+ document.querySelectorAll('.modes .mode').forEach(b=>{const on=b.dataset.mode===(cm?'chord':'staff');b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false')});
+ const tb=document.querySelector('.tabs');if(tb)tb.hidden=cm;
+ document.querySelectorAll('.tabpane').forEach(p=>{p.hidden=cm||p.dataset.pane!==curTab});
+ const cp=document.getElementById('cspane');if(cp)cp.hidden=!cm;
+}
+/* setMode(md): 오선 악보('staff') ↔ 코드 시트('chord') 모드를 바꾼다. S.mode에 저장되고 all()로 다시 그린다. */
+function setMode(md){
+ md=md==='chord'?'chord':'staff';if((S.mode||'staff')===md)return;
+ if(playing)stop();
+ S.mode=md;
+ if(md==='chord'){
+  /* 오선 입력·가사 모드·선택 상태는 꺼 둔다 */
+  if(pen){pen=false;$('#pen').classList.remove('on');$('#pen').setAttribute('aria-pressed','false');$('#score').classList.remove('pen')}
+  document.body.classList.remove('typing');$('#tm').textContent='✏ 가사 모드';
+  if(pg)penCancel();penTwoY=null;sel=-1;ed=-1;rgm=false;chm=false;rep=false;csSel=-1;
+ }
+ all(); /* sync의 applyModeUI가 모드 버튼·탭·코드 시트 도구 줄 표시를 맞춘다(+저장) */
+ msg(md==='chord'?'🎸 코드 시트 모드 — 마디를 탭하면 편집할 수 있습니다':'🎼 오선 악보 모드');
+}
+document.querySelectorAll('.modes .mode').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+
+/* ---------- 코드 시트 일괄 입력 파서 ---------- */
+/* csSplitBars(line): 한 줄 텍스트를 세로줄 표시로 마디 조각들로 나눈다.
+   반환: [{text:'Em 바람이…', head:'|:'|'', end:'|'|':|'|'||'|''}, ...]
+     · '|:' / '||:' → 다음 조각의 시작 도돌이(head='|:')
+     · ':|' / ':||' → 앞 조각의 끝 도돌이(end=':|')
+     · '||'        → 앞 조각의 겹세로줄(end='||')
+     · '|'         → 보통 마디 경계 */
+function csSplitBars(line){
+ const parts=[];const re=/\|\|:|:\|\||\|\||\|:|:\||\|/g;let last=0,m,head='';
+ const push=t=>{if(t.trim()!==''){parts.push({text:t.trim(),head,end:''});head=''}};
+ while((m=re.exec(line))){
+  const txt=line.slice(last,m.index);last=m.index+m[0].length;const d=m[0];
+  if(txt.trim()!=='')push(txt);
+  if(d===':|'||d===':||'){if(parts.length)parts[parts.length-1].end=':|'}
+  else if(d==='||'){if(parts.length&&parts[parts.length-1].end!==':|')parts[parts.length-1].end='||'}
+  else if(d==='|:'||d==='||:'){head='|:'}
+ }
+ const tail=line.slice(last);if(tail.trim()!=='')push(tail);
+ return parts;
+}
+/* csParseChunk(text, head, end, sec, br): 마디 조각 하나를 마디 객체로 바꾼다.
+   지원 표기:
+     · 'Em 바람이 부는 것은'      → 맨 앞의 맨몸 코드(띄어쓰기로 구분) + 가사
+     · 'Em D'                      → 코드만 있는 마디(박자에 맞춰 고르게 배치)
+     · '[Em]바람이 [D]부는 것은'   → 가사 글자 사이에 [코드]를 끼워 넣는 표기(ChordPro식)
+     · '[1절]' 같은 코드 모양이 아닌 대괄호는 섹션 라벨(sec)로 본다 */
+function csParseChunk(text,head,end,sec,br){
+ let s=String(text||''),lead=[],m;const bareRe=/^(\S+)(?:\s+|$)/;
+ /* 1) 앞쪽의 맨몸 코드 토큰들 소비 (예: "Em D 바람이…" / "Em D") */
+ while((m=bareRe.exec(s))&&csIsChord(m[1])){lead.push(csFmtChord(m[1]));s=s.slice(m[0].length)}
+ /* 2) 나머지에서 [코드] 토큰을 뽑고 가사를 만든다 */
+ let ly='';const ch=[];let i=0;
+ while(i<s.length){
+  if(s[i]==='['){const e=s.indexOf(']',i);
+   if(e>i){const inside=s.slice(i+1,e).trim();
+    if(csIsChord(inside)){ch.push({c:csFmtChord(inside),p:ly.length});i=e+1;continue}
+    if(!sec)sec=inside;i=e+1;continue}}
+  ly+=s[i++];
+ }
+ ly=ly.replace(/\s+$/,'');
+ const beats=csBeats(),lyL=ly.length;
+ /* 3) 맨몸 코드 + [코드]를 합친다. 맨몸 코드가 하나면 가사 맨 앞(p=0), 여러 개면 가사에 고르게 배치 */
+ const leadCh=lead.map((c,k)=>({c,p:lyL?(lead.length===1?0:Math.round(k*lyL/lead.length)):null}));
+ const all=leadCh.concat(ch);
+ if(!lyL){ /* 가사가 없으면(코드만 있는 마디) 박자에 맞춰 고르게 배치 */
+  all.forEach((q,k)=>{q.p=null;q.b=all.length>1?Math.round(k*beats/all.length*2)/2:0});
+ }else{
+  /* 같은 p면 앞에 온 것(맨몸 코드 → [코드] 순서)을 유지하도록 원래 순번을 함께 비교 */
+  all.forEach((q,k)=>q._o=k);all.sort((a,b)=>((a.p||0)-(b.p||0))||(a._o-b._o));
+  all.forEach(q=>{q.b=Math.round((q.p/lyL)*beats*2)/2;delete q._o});
+ }
+ /* 한 마디가 시작 도돌이(head)와 끝 도돌이(end)를 함께 가지면(||: … :||): sym에는 끝 도돌이를, rb=1로 시작 도돌이를 따로 표시 */
+ const both=head&&end,out={ch:all,ly,sym:both?end:(head||end||'|'),sec:sec||'',br:!!br};
+ if(both)out.rb=1;
+ return out;
+}
+/* csParse(text): 붙여넣은 코드 시트 텍스트를 마디 배열로 변환한다(반환값을 S.cs.m에 넣는다).
+   규칙 요약:
+     · 빈 줄은 무시
+     · 줄 맨 앞의 [xxx] 중 '코드 모양'이 아닌 것은 섹션 라벨(예: [1절], [전주], [후렴])로 보고
+       다음 마디의 sec에 붙인다(섹션 라벨 앞에서 줄을 바꾼다).
+     · 한 줄은 | 로 마디를 나눈다. |: :| || 는 도돌이·겹세로줄 기호로 저장한다.
+     · 줄이 바뀌면 앞 마디에 br=true(이 마디 뒤에서 줄 바꿈)를 표시한다. */
+function csParse(text){
+ const out=[],lines=String(text||'').replace(/\r/g,'').split('\n');let pendingSec='';
+ lines.forEach(raw=>{
+  let line=raw.trim();if(!line)return;
+  /* 1) 줄 앞의 섹션 라벨([1절] 등)을 떼어낸다. [Em]처럼 코드 모양이면 코드이므로 떼지 않는다 */
+  for(;;){
+   const m=/^\[([^\]]+)\]\s*/.exec(line);if(!m)break;
+   const inside=m[1].trim();if(csIsChord(inside))break;
+   pendingSec=inside;line=line.slice(m[0].length).trim();
+   if(out.length)out[out.length-1].br=true; /* 섹션 라벨은 새 줄에서 시작 */
+   if(!line)break;
+  }
+  /* 2) 마디 조각들로 나눠 각각 변환 */
+  const parts=csSplitBars(line);if(!parts.length)return;
+  parts.forEach((p,k)=>{
+   const ms=csParseChunk(p.text,p.head,p.end,k===0?pendingSec:'',false);
+   if(k===0)pendingSec='';
+   ms.br=(k===parts.length-1); /* 같은 줄 안의 마디 사이는 줄 바꿈 아님, 줄 끝 마디만 줄 바꿈 */
+   if(ms.ly||ms.ch.length)out.push(ms);
+  });
+ });
+ return out;
+}
+/* csStringify(): S.cs의 마디들을 일괄 입력창에서 다시 고칠 수 있는 텍스트로 되돌린다(왕복 편집용).
+   예) '[1절]\n| [Em]바람이 부는 것은 | [D]더운 내 맘 삯여주려 |' */
+function csStringify(){
+ const ms=(S.cs&&Array.isArray(S.cs.m))?S.cs.m:[];let out='',ln='';
+ ms.forEach(m=>{
+  if(m.sec){if(ln){out+=ln+'\n';ln=''}out+='['+m.sec+']\n'}
+  const ly=String(m.ly||''),chs=(m.ch||[]).filter(q=>q&&q.c).slice().sort((a,b)=>((a.p!=null?a.p:a.b)-(b.p!=null?b.p:b.b)));
+  let core='';
+  if(ly){let pos=0;chs.forEach(q=>{const p=q.p==null?0:Math.max(0,Math.min(ly.length,q.p));if(p>pos){core+=ly.slice(pos,p);pos=p}core+='['+q.c+']'});core+=ly.slice(pos)}
+  else core=chs.map(q=>q.c).join(' ');
+  if(!ln)ln+=((m.sym==='|:'||m.rb)?'|: ':'| ');
+  else ln+=(m.sym==='|:'||m.rb)?' |: ':' ';
+  ln+=core+' '+(m.sym===':|'?':|':m.sym==='||'?'||':'|');
+  if(m.br){out+=ln+'\n';ln=''}
+ });
+ if(ln)out+=ln+'\n';
+ return out.replace(/\n+$/,'');
+}
+
+/* ---------- 코드 시트 편집: 마디 탭 편집창 · 마디 추가/줄 바꿈 · 일괄 입력 ---------- */
+/* csChordsFromText(txt, ly): 마디 편집칸의 '코드' 글자를 코드 배열로 바꾼다.
+   예) 'Em D' → 코드 2개를 가사 위에 고르게 펼쳐 놓는다(가사가 없으면 박자에 맞춰 고르게). */
+function csChordsFromText(txt,ly){
+ const toks=String(txt||'').trim().split(/[\s,]+/).filter(Boolean).map(csFmtChord);
+ const beats=csBeats(),lyL=String(ly||'').length,n=toks.length;
+ return toks.map((c,k)=>{
+  const p=lyL?(n>1?Math.round(k*lyL/n):0):null;
+  const b=!lyL?(n>1?Math.round(k*beats/n*2)/2:0):Math.round((p/Math.max(1,lyL))*beats*2)/2;
+  return {c,p,b};
+ });
+}
+/* openCsEdit(i): i번째 마디 편집창(#csm)을 연다. 마디를 탭했을 때 불린다. */
+function openCsEdit(i){
+ const ms=(S.cs&&S.cs.m)||[],m=ms[i];if(!m)return;
+ csSel=i;render(); /* 선택된 마디를 강조해 다시 그림 */
+ $('#csmt').textContent='🎸 마디 편집 — '+(i+1)+'번째 마디';
+ $('#csc').value=(m.ch||[]).filter(q=>q&&q.c).slice().sort((a,b)=>((a.p!=null?a.p:a.b)-(b.p!=null?b.p:b.b))).map(q=>q.c).join(' ');
+ $('#csl').value=m.ly||'';
+ $('#css').value=['|','|:',':|','||'].includes(m.sym)?m.sym:'|';
+ $('#cssec').value=m.sec||'';
+ $('#csbr').checked=!!m.br;
+ $('#csm').hidden=false;
+}
+function closeCsEdit(){$('#csm').hidden=true}
+/* [저장]: 코드·가사·마디 기호·섹션 라벨·줄 바꿈을 고쳐 저장한다(Undo 1단계). */
+$('#csOk').onclick=()=>{
+ const ms=(S.cs&&S.cs.m)||[],i=csSel,m=ms[i];if(!m){closeCsEdit();return}
+ snap(); /* 마디 편집 저장 = Undo 1단계 */
+ const ly=$('#csl').value.replace(/\s+$/,''),txt=$('#csc').value.trim();
+ const toks=txt.split(/[\s,]+/).filter(Boolean).map(csFmtChord),old=(m.ch||[]).filter(q=>q&&q.c).map(q=>q.c);
+ m.ly=ly;
+ m.sym=['|','|:',':|','||'].includes($('#css').value)?$('#css').value:'|';
+ m.sec=$('#cssec').value.trim();m.br=$('#csbr').checked;delete m.rb; /* 편집창은 기호를 하나만 고르므로 결합 표시는 정리 */
+ if(old.length===toks.length&&old.every((c,k)=>c===toks[k])&&(m.ch||[]).every(q=>q.p!=null||!ly)){
+  /* 코드 이름이 그대로면 기존 위치(p·b)를 유지(가사만 고친 경우 코드 자리가 흐트러지지 않게) */
+  if(ly)m.ch.forEach(q=>{if(q.p!=null&&q.p>ly.length)q.p=ly.length});
+ }else m.ch=csChordsFromText(txt,ly);
+ closeCsEdit();all();msg((i+1)+'번째 마디를 저장했습니다');
+};
+/* [복제]: 이 마디를 바로 뒤에 같은 내용으로 하나 더 만든다. */
+$('#csDup').onclick=()=>{
+ const ms=(S.cs&&S.cs.m)||[],i=csSel;if(!ms[i])return;
+ snap();ms.splice(i+1,0,JSON.parse(JSON.stringify(ms[i])));csSel=i+1;closeCsEdit();all();msg('마디를 복제했습니다');
+};
+/* [삭제]: 이 마디를 지운다. */
+$('#csDel').onclick=()=>{
+ const ms=(S.cs&&S.cs.m)||[],i=csSel;if(!ms[i])return;
+ snap();ms.splice(i,1);csSel=Math.min(i,ms.length-1);closeCsEdit();all();msg('마디를 삭제했습니다');
+};
+$('#csX').onclick=closeCsEdit;
+$('#csm').addEventListener('click',e=>{if(e.target===$('#csm'))closeCsEdit()});
+/* ＋ 마디 추가: 빈 마디를 끝에 붙이고 선택해 둔다(Undo 1단계). */
+$('#csAdd').onclick=()=>{
+ if(!S.cs||!Array.isArray(S.cs.m))S.cs={m:[]};
+ snap();S.cs.m.push({ch:[],ly:'',sym:'|',sec:'',br:false});csSel=S.cs.m.length-1;all();msg('마디를 추가했습니다 — 마디를 탭해 편집하세요');
+};
+/* ＋ 줄 바꿈: 앞 마디에 줄 바꿈(br)을 켜고, 새 줄에 빈 마디를 하나 추가한다(Undo 1단계). */
+$('#csBr').onclick=()=>{
+ if(!S.cs||!Array.isArray(S.cs.m))S.cs={m:[]};
+ snap();if(S.cs.m.length)S.cs.m[S.cs.m.length-1].br=true;S.cs.m.push({ch:[],ly:'',sym:'|',sec:'',br:false});csSel=S.cs.m.length-1;all();msg('새 줄에 마디를 추가했습니다');
+};
+/* 📋 일괄 입력: 지금 시트가 있으면 텍스트로 되돌려 채워 넣어 '일괄 편집'도 할 수 있게 한다. */
+$('#csBulk').onclick=()=>{$('#cst').value=(S.cs&&S.cs.m&&S.cs.m.length)?csStringify():'';$('#csb').hidden=false};
+$('#csbx').onclick=()=>{$('#csb').hidden=true};
+$('#csb').addEventListener('click',e=>{if(e.target===$('#csb'))$('#csb').hidden=true});
+/* [변환 (전체 바꾸기)]: 붙여넣은 텍스트를 마디들로 바꿔 시트 전체를 새로 만든다(Undo 1단계). */
+$('#csgo').onclick=()=>{
+ const ms=csParse($('#cst').value);if(!ms.length){msg('변환할 마디가 없습니다 — 예시처럼 | 와 코드·가사를 넣어 주세요');return}
+ snap();S.cs={m:ms};csSel=-1;$('#csb').hidden=true;all();msg(ms.length+'개 마디로 변환했습니다');
+};
+/* [뒤에 추가]: 붙여넣은 텍스트를 기존 시트 끝에 이어 붙인다. */
+$('#csapp').onclick=()=>{
+ const ms=csParse($('#cst').value);if(!ms.length){msg('추가할 마디가 없습니다');return}
+ snap();if(!S.cs||!Array.isArray(S.cs.m))S.cs={m:[]};
+ if(S.cs.m.length&&ms.length)S.cs.m[S.cs.m.length-1].br=true; /* 이어 붙이는 부분은 새 줄에서 시작 */
+ S.cs.m.push(...ms);csSel=-1;$('#csb').hidden=true;all();msg(ms.length+'개 마디를 뒤에 추가했습니다');
+};
+/* Esc 키: 열린 코드 시트 모달을 닫는다 */
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#csm').hidden)closeCsEdit();if(!$('#csb').hidden)$('#csb').hidden=true}});
 
 $('#ttl').value=S.title;$('#bpm').value=S.bpm;$('#ts').value=S.ts;$('#ky').value=S.key||0;$('#pk').value=S.pick||0;buildKeys();all();
 addEventListener('resize',()=>{render();kbGoOct()});/* 화면 크기가 바뀌면 악보를 다시 그리고 건반 위치도 맞춤(접혀 있으면 건너뜀) */
@@ -1812,9 +2317,15 @@ function parseMusicXML(xml){
     · fillFields()로 제목·빠르기·박자 입력칸에 값을 채우고, all()로 다시 그린 뒤 안내 메시지를 띄웁니다.
 */
 function loadSheet(o,message){
-  S=Object.assign({title:'',bpm:90,ts:'4/4',key:0,nv:1,notes:[]},o);
+  S=Object.assign({title:'',bpm:90,ts:'4/4',key:0,nv:1,notes:[],mode:'staff',cs:{m:[]}},o);
   if(!S.u16){S.notes.forEach(n=>n.d*=2);S.u16=1}
+  if(!Array.isArray(S.notes))S.notes=[];
   S.notes.forEach(delRestMemo);/* 불러온 파일에 쉼표 복원용 임시 필드가 섞여 있으면 버림 */
+  /* v7: 모드와 코드 시트 데이터도 그대로 불러온다(없으면 오선 악보·빈 시트) */
+  if(S.mode!=='chord')S.mode='staff';
+  if(!S.cs||!Array.isArray(S.cs.m))S.cs={m:[]};
+  S.cs.m=csCleanMeasures(S.cs.m); /* 코드 시트 마디를 안전한 모양으로 정리 */
+  csSel=-1;
   sel=-1;ed=-1;rgm=false;cv=0;rep=false;chm=false;if(pg)penCancel();
   clearUndo();/* 새 곡을 열면 이전 곡의 되돌리기 이력은 섞지 않도록 비운다 */
   fillFields();all();msg(message||'불러왔습니다');
@@ -1843,7 +2354,8 @@ $('#open').onchange=e=>{
     }
     try{
       const o=JSON.parse(txt);
-      if(!Array.isArray(o.notes))throw 0; /* 악보 파일이 아니면 중단 */
+      /* v7: 오선 악보(notes) 또는 코드 시트(cs.m) 중 하나만 있어도 우리 악보 파일로 본다 */
+      if(!Array.isArray(o.notes)&&!(o.cs&&Array.isArray(o.cs.m)))throw 0; /* 악보 파일이 아니면 중단 */
       loadSheet(o,'불러왔습니다');
     }catch(x){msg('악보 파일이 아닙니다')}
   };
