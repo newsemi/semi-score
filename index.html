@@ -79,6 +79,7 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 <div class="row" id="vs"></div>
 <div class="row"><input id="chord" class="f" placeholder="코드 (예: Am7)" autocomplete="off" aria-label="코드"><input id="lyr" class="f" placeholder="가사 (Enter: 다음 음)" autocomplete="off" aria-label="가사"><button id="tm">✏ 가사 모드</button><button id="lyb" title="붙여넣은 가사를 음표에 차례로 채웁니다">📋 가사 일괄 입력</button><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button></div>
 <div class="row" id="mkr"><span class="hint">마디 기호</span><button data-mk="rb">|: 시작</button><button data-mk="rf">:| 끝</button><button data-mk="v1">1.괄호</button><button data-mk="v2">2.괄호</button><button data-mk="sg">세뇨</button><button data-mk="cd">코다</button><button data-mk="tc">To Coda</button><button data-mk="fn">Fine</button><select id="mkj" aria-label="마디 끝 점프" style="width:auto"><option value="">점프 없음</option><option value="dc">D.C.</option><option value="dcF">D.C. al Fine</option><option value="dcC">D.C. al Coda</option><option value="ds">D.S.</option><option value="dsF">D.S. al Fine</option><option value="dsC">D.S. al Coda</option></select></div>
+<div class="row" id="mtsr"><label class="hint">마디 박자 <select id="mts" aria-label="선택한 마디의 박자" style="width:auto" disabled><option value="">기본(해제)</option><optgroup label="4분 기준"><option>1/4</option><option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>6/4</option><option>7/4</option></optgroup><optgroup label="2분 기준"><option>2/2</option><option>3/2</option><option>4/2</option></optgroup><optgroup label="8분 기준"><option>3/8</option><option>4/8</option><option>5/8</option><option>6/8</option><option>7/8</option><option>9/8</option><option>12/8</option></optgroup><optgroup label="16분 기준"><option>3/16</option><option>6/16</option><option>9/16</option><option>12/16</option></optgroup></select></label><span class="hint" id="mtsh">음표를 선택하면 그 마디의 박자를 바꿀 수 있습니다</span></div>
 <div class="row" id="rcs"><button id="rec">🎸 코드 추천</button><button id="rfa">빈 마디 채우기</button><select id="rmd" aria-label="코드 분위기" style="width:auto"><option value="b">기본</option><option value="r">풍부(7th)</option><option value="j">재즈풍</option></select><select id="rky" aria-label="장조 단조" style="width:auto"><option value="a">장·단조 자동</option><option value="maj">장조</option><option value="min">단조</option></select><label class="hint"><input type="checkbox" id="rau" checked> 자동 추천</label><label class="hint"><input type="checkbox" id="rez"> 쉬운 코드</label><span id="rch" style="display:contents"></span></div>
 <div class="oct"><span id="ov"></span><button id="tab" style="margin-left:8px;min-height:32px;padding:0 8px">🎸 TAB</button><button id="tmi" style="margin-left:8px;min-height:32px;padding:0 8px">⏱ 시간 입력</button></div>
 <div id="kb"></div>
@@ -136,9 +137,20 @@ let NI=[],NI2=[],P=[];/* NI[i]: i번 음표의 머리 위치·음높이·길이 
 let ed=-1,rgm=false,clip=[],chm=false,tmo=false,tdn=0,HY=[],STR=null,LE=[],LC=[],rcSkip=-1,lastSel=-2;/* HY: 음표별 머리 높이(이음줄용) / STR·LE·LC: 출력 때 줄 끝 맞춤용 *//* chm: 화음 쌓기 켜짐 / tmo: 시간으로 길이 입력 켜짐 / tdn: 건반을 누른 시각 *//* ed: 범위의 반대쪽 끝 음표(-1=범위 없음, 시작은 sel) / rgm: 범위 잡기 켜짐 / clip: 복사해 둔 음표들 */
 const inR=i=>ed>=0&&sel>=0&&i>=Math.min(sel,ed)&&i<=Math.max(sel,ed);/* i번 음표가 잡힌 범위 안인가 */
 const beatLen=ts=>{const[a,b]=ts.split('/').map(Number);return b===8?(a%3===0?6:4):b===16?3:4};/* 한 박의 길이(16분음표 개수). 6/8·9/8처럼 셋씩 묶는 박자는 6(점4분), 그 밖은 4(4분음표) */
+/* ===== 마디 중간 박자 변경(변박) 도우미 =====
+   · 음표 객체 n에 선택 속성 ts(예: '2/4')를 넣으면, 그 음표가 '어느 마디의 첫 음표'일 때
+     그 마디부터 곡의 박자가 n.ts로 바뀐다. n.ts가 없는 음표·기존 곡·옛 JSON은 지금처럼
+     곡 기본 박자 S.ts를 그대로 쓴다(100% 호환).
+   · 바뀐 박자는 다시 n.ts를 가진 마디 첫 음표가 나올 때까지 이어진다.(예: 4/4 → 2/4 마디 → 4/4 마디)
+   · render()가 마디를 나누면서 각 음표의 P[i].ts(그 마디에 적용된 박자)와
+     P[i].mStart(그 마디의 첫 음표 번호)를 함께 기록하므로 autoJ(빔)·playChords(반주)·UI도 같은 값을 본다. */
+const tsLen=ts=>{/* 박자표 '분자/분모' → 한 마디에 들어가는 16분음표 개수. 예) 4/4 → 16, 2/4 → 8, 6/8 → 12, 3/4 → 12 */
+ const p=String(ts||'').split('/').map(Number);
+ return p.length===2&&p[0]>0&&p[1]>0?p.reduce((a,b)=>a*16/b):16};/* 형식이 잘못되었으면 4/4(16)로 안전하게 */
+const tsOk=ts=>/^\d+\/(?:2|4|8|16)$/.test(String(ts||''));/* n.ts로 받아들일 수 있는 박자표 형식인가(예: '2/4', '6/8') */
 const elig=i=>{const n=S.notes[i];return !!n&&n.p!=null&&n.d<=3};/* 빔 대상: 쉼표가 아니고 길이가 점8분 이하(1·2·3)인 음표 */
 function canJoin(i){/* i번 음표를 앞 음표와 이을 수 있는 자리인가(둘 다 빔 대상, 같은 줄, 같은 마디) */return i>=1&&elig(i)&&elig(i-1)&&!!P[i]&&!!P[i-1]&&P[i].r===P[i-1].r&&P[i].m===P[i-1].m}
-function autoJ(i){/* 자동 규칙: 두 음표가 같은 박 안에서 시작하면 잇는다 */const bl=beatLen(S.ts);return Math.floor(P[i].a/bl)===Math.floor(P[i-1].a/bl)}
+function autoJ(i){/* 자동 규칙: 두 음표가 같은 박 안에서 시작하면 잇는다. 박 길이는 그 음표가 속한 마디의 박자(P[i].ts, 중간 변박이면 바뀐 박자) 기준 */const bl=beatLen((P[i]&&P[i].ts)||S.ts);return Math.floor(P[i].a/bl)===Math.floor(P[i-1].a/bl)}
 const joined=i=>canJoin(i)&&(S.notes[i].b===2?false:S.notes[i].b===1?true:autoJ(i));/* 최종 결과: 수동 지정이 있으면 그것을, 없으면 자동 규칙을 따름 */
 function stems(g){/* 음표를 다 배치한 뒤, 자리표시(<!--S번호-->)를 실제 기둥·꼬리·빔으로 바꿔 끼운다 */
  const N=S.notes,c='currentColor',out=[];let i=0;
@@ -263,22 +275,40 @@ else if(d<=3)s=/* 8분·16분·점8분 쉼표 */`<circle cx="${cx-2}" cy="${Bb-2
 else s=`<path d="M${cx-2} ${Bb-34}L${cx+3} ${Bb-27}L${cx-3} ${Bb-20}L${cx+3} ${Bb-13}" stroke="${c}" stroke-width="2.2" fill="none"/>`;
 if(d===1)s+=`<circle cx="${cx-4}" cy="${Bb-20}" r="2.6" fill="${c}"/>`;/* 16분쉼표: 점 하나 더 */
 if(d===3||d===6||d===12)s+=`<circle cx="${cx+10}" cy="${Bb-22}" r="1.9" fill="${c}"/>`;return s}
-function render(){if(!expW)STR=null;else if(!STR){STR=[];render();/* 1차 배치로 줄마다 끝 위치를 알아낸 뒤 */const mx=Math.max(...LE.map(v=>v||0));STR=LE.map((e,k)=>!LC[k]||!e||(k===LE.length-1&&e<.7*mx)?0:(mx-e)/LC[k])/* 짧은 줄은 음표 사이를 조금씩 넓혀 가장 긴 줄에 맞춤(마지막 줄이 훨씬 짧으면 그대로 둠) */}const W=expW||Math.max(300,$('#score').clientWidth),U=/* 한 마디 길이(16분음표 개수): 분자×16÷분모. 예) 6/8 → 12 */S.ts.split('/').reduce((a,b)=>a*16/b),B=r=>r*RH+88,c='currentColor';
+/* tsSvg(ts,x,B0): 마디 중간에서 바뀐 새 박자표 숫자(분자/분모)를 x를 중심으로, 그 줄 맨 아랫줄 y(=B0)에 맞춰 SVG로 그린다.
+ · 곡 첫머리 박자표와 같은 높이(분자 B0-21, 분모 B0-1)에 22px 굵은 글씨로 쓴다.
+ · g.mts(data-ts)로 묶어 두어 다른 글자·음표와 구별하기 쉽게 했다. */
+function tsSvg(ts,x,B0){const[a,b]=String(ts||S.ts).split('/');return `<g class="mts" data-ts="${esc(ts)}"><text x="${x}" y="${B0-21}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(a)}</text><text x="${x}" y="${B0-1}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(b)}</text></g>`}
+function render(){if(!expW)STR=null;else if(!STR){STR=[];render();/* 1차 배치로 줄마다 끝 위치를 알아낸 뒤 */const mx=Math.max(...LE.map(v=>v||0));STR=LE.map((e,k)=>!LC[k]||!e||(k===LE.length-1&&e<.7*mx)?0:(mx-e)/LC[k])/* 짧은 줄은 음표 사이를 조금씩 넓혀 가장 긴 줄에 맞춤(마지막 줄이 훨씬 짧으면 그대로 둠) */}const W=expW||Math.max(300,$('#score').clientWidth),U=/* 한 마디 길이(16분음표 개수): 분자×16÷분모. 예) 6/8 → 12 */tsLen(S.ts),B=r=>r*RH+88,c='currentColor';
 const bar=(x,r)=>`<line x1="${x}" x2="${x}" y1="${B(r)-40}" y2="${B(r)}" stroke="${c}" stroke-width="1.6"/>${S.tab?`<line x1="${x}" x2="${x}" y1="${B(r)+TT}" y2="${B(r)+TT+40}" stroke="${c}" stroke-width="1.6"/>`:''}`;
-const kk=Math.abs(S.key||0),kw=kk*9;SPL=spell();selY=-1;NI=[];NI2=[];P=[];HY=[];TB=S.tab?fingering():[];if(ed>=S.notes.length||sel<0)ed=-1;/* 범위 끝이 사라졌으면 해제 */RH=150+((S.nv||1)-1)*18+(S.tab?(S.lp==='t'?TH:TH-22):0);/* TAB을 켜면 줄 간격을 넓힘(가사를 음표 아래에 두면 조금 덜 필요) */TT=34+(S.tab&&S.lp!=='t'?(S.nv||1)*18:0);/* TAB 첫 줄 위치: 가사가 음표 아래(기본)면 가사 줄 수만큼 더 내려감 */let g='',r=0,x=84+kw,acc=0,mi=0,fy=-1,lim=(S.pick>0&&S.pick<U)?S.pick:U,plan=expW?layoutMeasures(W,kw,U):null,ends=[],cnt=[],RP=[];/* plan: 내보내기 때만 마디 단위로 줄을 나눈 배치표 *//* lim: 지금 마디의 길이. 첫 마디만 못갖춘마디 길이(S.pick), 이후는 정상 길이(U) *//* fy: 선택(재생 중) 음표가 있는 줄의 y좌표 */
+const kk=Math.abs(S.key||0),kw=kk*9;SPL=spell();selY=-1;NI=[];NI2=[];P=[];HY=[];TB=S.tab?fingering():[];if(ed>=S.notes.length||sel<0)ed=-1;/* 범위 끝이 사라졌으면 해제 */RH=150+((S.nv||1)-1)*18+(S.tab?(S.lp==='t'?TH:TH-22):0);/* TAB을 켜면 줄 간격을 넓힘(가사를 음표 아래에 두면 조금 덜 필요) */TT=34+(S.tab&&S.lp!=='t'?(S.nv||1)*18:0);/* TAB 첫 줄 위치: 가사가 음표 아래(기본)면 가사 줄 수만큼 더 내려감 */let g='',r=0,x=84+kw,acc=0,mi=0,fy=-1,lim=U,curTs=S.ts,firstTs=S.ts,mLen=U,mFirst=0,plan=expW?layoutMeasures(W,kw):null,ends=[],cnt=[],RP=[];/* plan: 내보내기 때만 마디 단위로 줄을 나눈 배치표 *//* lim: 지금 마디의 길이. 첫 마디만 못갖춘마디 길이(S.pick), 이후는 그 마디 박자(curTs)의 길이(mLen) *//* curTs: 지금 마디에 적용 중인 박자(마디 첫 음표의 n.ts로 바뀜) / firstTs: 첫 마디 박자(첫 줄 박자표에 그림) / mFirst: 지금 마디의 첫 음표 번호 *//* fy: 선택(재생 중) 음표가 있는 줄의 y좌표 */
 S.notes.forEach((n,i)=>{const w=plan?plan.w[i]+((STR&&STR[plan.r[i]])||0):28+3*n.d;/* 음 길이에 비례한 가로 폭 */
-if(acc>0&&acc+n.d>lim){g+=bar(x+3,r);acc=0;lim=U;x+=12;mi++}
+/* ① 지금 마디 길이(lim)를 넘어가면 이 음표 앞에서 마디를 닫고 새 마디를 연다(마디선은 지금 x 위치에) */
+if(acc>0&&acc+n.d>lim){g+=bar(x+3,r);acc=0;x+=12;mi++}
+/* ② 줄(오선 한 행)이 넘치면 다음 줄로 옮긴다. 줄 바뀜은 마디를 끊지 않으므로 acc·mi는 그대로 둔다 */
 if(plan?plan.r[i]>r:x+w>W-L){ends[r]=x;r++;x=56+kw}
-const y0=r*RH,cx=x+w/2+4;cnt[r]=(cnt[r]||0)+1;if(n.rb)RP.push({x:x-9,r,b:1});/* 도돌이표(시작) 위치 기록 */P[i]={r,m:mi,cx,x0:x,x1:x+w,a:acc+(mi===0&&S.pick>0&&S.pick<U?U-S.pick:0)};/* 빔 계산용 기록: 줄·마디 번호·마디 안 위치(못갖춘마디는 뒤쪽 박 위치로 보정) */if(i===sel||i===hl)fy=y0;if(i===(ed>=0?ed:sel)){selX=cx;selY=y0}/* 범위가 있으면 말풍선은 범위 끝 음표 아래 *//* 선택된 음표의 위치 기억 */
+/* ③ 마디의 첫 음표(acc===0)라면 그 마디의 박자를 정한다.
+      · 이 음표에 n.ts가 있고 지금 박자(curTs)와 다르면 그 마디부터 curTs=n.ts로 바뀐다.
+      · n.ts가 없으면 curTs를 그대로 이어 쓴다(기존 곡·옛 JSON과 100% 호환).
+      · 첫 마디(mi===0)는 곡 첫머리 박자표(아래 h 생성부)가 그리므로 여기서는 firstTs만 기억한다.
+      · 두 번째 마디부터 박자가 실제로 바뀌면 마디선(또는 줄 첫머리 조표 뒤) 다음에 새 박자표 숫자를 그리고
+        음표가 겹치지 않게 오른쪽으로 24px 밀어 준다(출력 모드에서는 그 24px이 plan.w[i]에 미리 들어 있음). */
+if(acc===0){mFirst=i;let changed=false;
+ if(n.ts&&tsOk(n.ts)&&n.ts!==curTs){curTs=n.ts;changed=true}/* 마디 첫 음표의 n.ts로 박자 변경 */
+ mLen=tsLen(curTs);/* 이 마디의 정상 길이(16분음표 개수) */
+ if(mi===0){firstTs=curTs;lim=(S.pick>0&&S.pick<mLen)?S.pick:mLen}/* 첫 마디: 못갖춘마디면 S.pick 길이 */
+ else{lim=mLen;if(changed){g+=tsSvg(curTs,x+10,B(r));if(!plan)x+=24}}/* 새 박자표 숫자 + 24px 여유 */
+}
+const y0=r*RH,cx=x+w/2+4;cnt[r]=(cnt[r]||0)+1;if(n.rb)RP.push({x:x-9,r,b:1});/* 도돌이표(시작) 위치 기록 */P[i]={r,m:mi,cx,x0:x,x1:x+w,a:acc+(mi===0&&S.pick>0&&S.pick<mLen?mLen-S.pick:0),ts:curTs,mStart:mFirst};/* 빔·변박용 기록: 줄·마디 번호·마디 안 위치(못갖춘마디는 뒤쪽 박 위치로 보정)·그 마디의 박자·마디 첫 음표 */if(i===sel||i===hl)fy=y0;if(i===(ed>=0?ed:sel)){selX=cx;selY=y0}/* 범위가 있으면 말풍선은 범위 끝 음표 아래 *//* 선택된 음표의 위치 기억 */
 g+=`<g>${(i===sel||i===hl||inR(i))?`<rect x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" rx="8" fill="var(--sel)"/>`:''}<rect data-i="${i}" x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" fill="transparent"/>`;
 g+=n.p==null?restSvg(n.d,cx,B(r)):noteSvg(n,cx,B(r),i);
 if(S.tab&&n.p!=null)g+=tabSvg(i,cx,B(r));/* TAB 숫자 */
 if(n.c)g+=`<text x="${cx}" y="${y0+26}" text-anchor="middle" font-size="15" font-weight="700" fill="${c}">${chordTxt(n.c)}</text>`;
 for(let v=0;v<(S.nv||1);v++){const t=gl(n,v);if(t)g+=`<text x="${cx}" y="${y0+132+v*18+(S.tab&&S.lp==='t'?TH:0)}" text-anchor="middle" font-size="14" fill="${c}">${esc(t)}</text>`}
-g+='</g>';x+=w;acc+=n.d;if(n.rf)RP.push({x:x+3,r,e:1});/* 도돌이표(끝) 위치 기록 */if(acc>=lim){g+=bar(x+3,r);acc=0;lim=U;x+=12;mi++}/* 마디선을 마지막 음표에서 조금 떼어 겹침 방지 */});
+g+='</g>';x+=w;acc+=n.d;if(n.rf)RP.push({x:x+3,r,e:1});/* 도돌이표(끝) 위치 기록 */if(acc>=lim){g+=bar(x+3,r);acc=0;x+=12;mi++}/* 마디선을 마지막 음표에서 조금 떼어 겹침 방지(다음 마디의 lim·curTs는 다음 음표에서 정한다) */});
 g=stems(g);/* 자리표시를 기둥·꼬리·빔으로 교체 */ends[r]=x;/* 마지막 줄의 끝 위치 */g+=slurSvg(ends,kw,W)+rptSvg(RP)+voltaSvg(ends)+navSvg(ends);LE=ends;LC=cnt;/* 이음줄·도돌이표·1/2번 괄호를 얹고, 줄 끝 정보를 저장 */let h='';for(let k=0;k<=r;k++){const xe=expW?(ends[k]||W-L)-9:W-L;/* 출력: 오선을 줄의 마지막 마디선까지만 그림(빈 마디처럼 보이는 여백 제거) */for(let j=0;j<5;j++)h+=`<line x1="${L}" x2="${xe}" y1="${B(k)-j*SP}" y2="${B(k)-j*SP}" stroke="${c}" stroke-width="1" opacity=".6"/>`;
 if(S.tab)h+=tabStaff(B(k),xe);h+=bar(L,k)+`<text transform="translate(${L+3} ${B(k)+9}) scale(1.15 1.35)" font-size="68" fill="${c}" font-family="'Noto Music','Apple Symbols','Segoe UI Symbol','Bravura Text',serif">𝄞</text>`;
-for(let i=0;i<kk;i++){const st=(S.key>0?KS_S:KS_F)[i];h+=`<text x="${48+i*9}" y="${B(k)-(st-30)*5+5}" font-size="16" fill="${c}">${S.key>0?'♯':'♭'}</text>`}if((S.nv||1)>1)for(let v=0;v<S.nv;v++)h+=`<text x="1" y="${B(k)+44+v*18+(S.tab&&S.lp==='t'?TH:0)}" font-size="11" fill="var(--mut)">${v+1}.</text>`;if(k===0){const[a,b]=S.ts.split('/');h+=`<text x="${62+kw}" y="${B(0)-21}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${a}</text><text x="${62+kw}" y="${B(0)-1}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${b}</text>`}}
+for(let i=0;i<kk;i++){const st=(S.key>0?KS_S:KS_F)[i];h+=`<text x="${48+i*9}" y="${B(k)-(st-30)*5+5}" font-size="16" fill="${c}">${S.key>0?'♯':'♭'}</text>`}if((S.nv||1)>1)for(let v=0;v<S.nv;v++)h+=`<text x="1" y="${B(k)+44+v*18+(S.tab&&S.lp==='t'?TH:0)}" font-size="11" fill="var(--mut)">${v+1}.</text>`;if(k===0){const[a,b]=String(firstTs||S.ts).split('/');h+=`<text x="${62+kw}" y="${B(0)-21}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${a}</text><text x="${62+kw}" y="${B(0)-1}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${b}</text>`}}
 if(!S.notes.length)h+=`<text x="${W/2}" y="${B(0)+60}" text-anchor="middle" font-size="14" fill="var(--mut)">아래 건반을 누르면 음표가 들어갑니다</text>`;
 const bx=$('#score'),sv=bx.scrollTop;/* 다시 그리기 전 스크롤 위치 저장 */
 bx.innerHTML=`<svg width="${W}" height="${(r+1)*RH+6}" role="img" aria-label="악보">${h}${g}</svg>`;
@@ -286,8 +316,12 @@ bx.scrollTop=sv;/* 저장한 위치 복원 */
 /* 선택(또는 재생 중)인 음표의 줄이 악보 영역 밖이면 그 줄이 보이도록 자동 스크롤 */
 if(fy>=0){if(fy<bx.scrollTop)bx.scrollTop=fy;else if(fy+RH+20>bx.scrollTop+bx.clientHeight)bx.scrollTop=fy+RH+20-bx.clientHeight}placeBub()}
 function sync(){const n=S.notes[sel];$('#chord').disabled=$('#lyr').disabled=!n;$('#chord').value=n?n.c:'';$('#lyr').value=n?gl(n,cv):'';buildVs();
-$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동';$('#tab').classList.toggle('on',!!S.tab);mkSync();autoRec();
+$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동';$('#tab').classList.toggle('on',!!S.tab);mkSync();mtsSync();autoRec();
 document.querySelectorAll('#durs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===dur))}
+/* insertNote(i,n): i번 자리에 음표 n을 끼워 넣는다.
+   · 원래 i번 자리에 있던 음표가 마디 박자 변경(n.ts)을 갖고 있으면, 박자 변경은 '마디 첫 음표'에 붙어야 하므로
+     새로 들어온 음표로 그 n.ts를 물려준다(새 음표가 마디 첫 자리를 그대로 물려받으므로 결과가 유지된다). */
+function insertNote(i,n){const o=S.notes[i];if(o&&o.ts){n.ts=o.ts;delete o.ts}S.notes.splice(i,0,n)}
 const all=()=>{render();sync();save()};
 function buildKeys(){let all='';/* 옥타브 2~6을 가로로 나란히 만든다(한 화면에 한 옥타브) */for(let o=2;o<=6;o++)all+=`<div class="oc">${octKeys(o)}</div>`;$('#kb').innerHTML=all;$('#kb').scrollLeft=(oct-2)*$('#kb').clientWidth;/* 현재 옥타브 위치로 이동 */}
 function octKeys(o){/* o번 옥타브 건반 HTML을 만들어 돌려준다 */const W=[0,2,4,5,7,9,11,12],N=['도','레','미','파','솔','라','시','도'],E='CDEFGABC';let h='';
@@ -297,7 +331,7 @@ $('#kb').addEventListener('click',e=>{/* 밀기(스크롤)와 구분하려고 po
 if(chm&&S.notes[sel]&&S.notes[sel].p!=null){/* 화음 쌓기: 선택한 음표에 음을 더하고, 같은 건반을 다시 누르면 뺀다 */const n=S.notes[sel],x=n.x||(n.x=[]);
  if(m===n.p){if(x.length)n.p=x.shift()}else{const k=x.indexOf(m);if(k>=0)x.splice(k,1);else x.push(m)}
  if(!x.length){delete n.x;delete n.xl}all();return}
-if(rep&&S.notes[sel]){S.notes[sel].p=m;if(tmo)S.notes[sel].d=qd();/* 시간 입력이 켜져 있으면 길이도 함께 바꿈 */rep=false;/* 건반으로 한 번 바꾸고 자동 해제 */}else{const i=sel>=0?sel+1:S.notes.length;S.notes.splice(i,0,{p:m,d:tmo?qd():dur,c:'',l:''});sel=i}ed=-1;rgm=false;all()});
+if(rep&&S.notes[sel]){S.notes[sel].p=m;if(tmo)S.notes[sel].d=qd();/* 시간 입력이 켜져 있으면 길이도 함께 바꿈 */rep=false;/* 건반으로 한 번 바꾸고 자동 해제 */}else{const i=sel>=0?sel+1:S.notes.length;insertNote(i,{p:m,d:tmo?qd():dur,c:'',l:''});sel=i}ed=-1;rgm=false;all()});
 /*
   #score 안에서 손가락/마우스를 누른 순간(pointerdown)의 분기입니다.
   v2에서 오선 드래그 입력을 위해 맨 앞에 두 갈래를 추가했습니다.
@@ -322,7 +356,7 @@ $('#durs').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(
 /* 쉼표 버튼: 선택한 음표 바로 뒤(없으면 맨 끝)에 현재 '다음 음 길이'(dur)로 쉼표를 넣습니다.
    ✍ 오선 입력 모드에서도 그대로 동작하며, 넣은 쉼표가 sel로 선택되므로 미니 말풍선에서 삭제하거나
    오선을 다시 눌러 그 다음에 음표를 이어 찍을 수 있습니다. */
-$('#rst').onclick=()=>{const i=sel>=0?sel+1:S.notes.length;S.notes.splice(i,0,{p:null,d:dur,c:'',l:''});sel=i;all()};
+$('#rst').onclick=()=>{const i=sel>=0?sel+1:S.notes.length;insertNote(i,{p:null,d:dur,c:'',l:''});sel=i;all()};
 
 
 
@@ -398,6 +432,35 @@ $('#mkr').onclick=e=>{const b=e.target.closest('[data-mk]');if(!b||!S.notes[sel]
  const tg=(o,key)=>{if(o[key])delete o[key];else o[key]=1};/* 켜짐↔꺼짐 전환 */
  if(k==='rb')tg(F,'rb');else if(k==='rf')tg(Z,'rf');else if(k==='sg')tg(F,'sg');else if(k==='cd')tg(F,'cd');else if(k==='tc')tg(Z,'tc');else if(k==='fn')tg(Z,'fn');else{const v=+k[1];if(F.vt===v)delete F.vt;else F.vt=v}
  all()};
+/* ===== 마디 박자 바꾸기(#mts): 선택한 음표가 속한 마디의 박자를 바꾼다 =====
+   · 박자 변경은 그 마디의 '첫 음표'의 n.ts에 저장한다(render가 마디 첫 음표의 n.ts를 보고 그 마디부터 박자를 바꾸고 박자표를 그린다).
+   · 첫 번째 마디(m===0)에는 바뀌기 전 박자가 없으므로 곡 기본 박자(#ts, S.ts)를 바꾼다.
+   · 2번째 마디부터: 고른 박자가 '직전 마디의 박자'와 같아지면 그 마디 첫 음표의 n.ts를 지운다.
+     (n.ts가 없는 동안에는 직전 마디 박자가 그대로 이어지므로 결과는 똑같고, 불필요한 박자표도 안 그려진다)
+   · '기본(해제)'(value='')를 고르면 그 마디 첫 음표의 n.ts를 지워 직전 마디 박자로 돌린다. */
+function mtsSync(){/* 선택한 음표가 속한 마디에 적용 중인 박자(P[sel].ts)를 #mts에 보여 준다 */
+ const s=$('#mts'),h=$('#mtsh');if(!s)return;const n=S.notes[sel],p=P[sel];
+ s.disabled=!(n&&p);/* 음표를 선택했을 때만 바꿀 수 있다 */
+ const ts=(n&&p&&p.ts)||S.ts||'4/4';
+ if(![...s.options].some(o=>o.value===ts)){const o=document.createElement('option');o.value=ts;o.textContent=ts;s.appendChild(o)}/* 목록 밖 박자(불러온 파일 등)면 임시 항목 */
+ s.value=ts;
+ if(h)h.textContent=!(n&&p)?'음표를 선택하면 그 마디의 박자를 바꿀 수 있습니다':p.m===0?'첫 마디 · 곡 기본 박자':'─ '+(p.m+1)+'번째 마디'+(S.notes[p.mStart]&&S.notes[p.mStart].ts?' · 박자 변경됨':'');
+}
+$('#mts').onchange=e=>{/* 마디 박자 select를 바꾸면 그 마디 첫 음표의 n.ts를 고치고 다시 그린다 */
+ const n=S.notes[sel],p=P[sel];if(!n||!p)return;
+ const v=e.target.value,first=p.mStart;/* first: 선택한 음표가 속한 마디의 첫 음표 번호 */
+ if(p.m===0){/* 첫 마디: 곡 기본 박자(#ts)를 바꾼다 */
+  if(!v){msg('첫 마디는 곡 기본 박자입니다. 박자를 고르면 곡 전체 기본 박자가 바뀝니다');sync();return}
+  S.ts=v;delete S.notes[first].ts;/* 첫 마디 첫 음표에 n.ts가 남아 있으면 지워 S.ts와 겹치지 않게 */
+  $('#ts').value=v;all();msg('곡 기본 박자를 '+v+'로 바꿨습니다(첫 마디)');return;
+ }
+ const prev=(first>0&&P[first-1]&&P[first-1].ts)||S.ts;/* 직전 마디의 적용 박자 */
+ const had=!!S.notes[first].ts;/* 이 마디에 적혀 있던 박자 변경 표시가 있었나 */
+ if(!v||v===prev){delete S.notes[first].ts;/* 해제 또는 직전 마디와 같은 박자 → n.ts 불필요 */
+  if(had)msg(!v?'이 마디의 박자 변경을 해제했습니다':'직전 마디와 같은 박자라 변경 표시를 지웠습니다')}
+ else S.notes[first].ts=v;/* 그 마디부터 새 박자 적용 */
+ all();
+};
 /* ===== 기타 소리(Karplus-Strong 방식)와 코드 연주 =====
  · 기타 줄을 튕긴 소리를 계산으로 만든다: 짧은 잡음을 '줄 길이만큼의 되돌이 고리'에 돌리면서 매번 평균을 내면(고음이 빨리 사라짐) 줄이 울리는 소리가 된다.
  · 음높이마다 한 번만 만들어 두고(KB) 다시 쓴다. */
@@ -442,8 +505,8 @@ function voicing(name){/* 코드 이름 → 낮은 음부터 높은 음까지의
 function strum(v,t,len,k){v.forEach((m,j)=>pluckAt(m,t+j*.022,len,(.12-.006*j)*k,$('#snd').value))}/* 낮은 줄부터 0.022초 간격으로 차례로 튕김(다운 스트로크). k: 세기 비율 */
 function playChords(TS,end,u){/* 재생 중 코드를 연주: 코드가 적힌 음표 시각부터 다음 코드 직전까지 */
  const mode=$('#cpm').value;if(mode==='o')return;
- const cs=[];TS.forEach(e=>{const n=S.notes[e.i];if(n.c)cs.push({t:e.t,c:n.c})});/* TS: 재생한 음표들의 {번호, 시각} */
- cs.forEach((c,k)=>{const v=voicing(c.c);if(!v)return;const te=k+1<cs.length?cs[k+1].t:end,bl=beatLen(S.ts)*u;/* bl: 한 박의 길이(초) */
+ const cs=[];TS.forEach(e=>{const n=S.notes[e.i];if(n.c)cs.push({t:e.t,c:n.c,i:e.i})});/* TS: 재생한 음표들의 {번호, 시각} / i: 그 음표 번호(그 마디의 박자를 찾기 위해) */
+ cs.forEach((c,k)=>{const v=voicing(c.c);if(!v)return;const te=k+1<cs.length?cs[k+1].t:end,bl=beatLen((P[c.i]&&P[c.i].ts)||S.ts)*u;/* bl: 한 박의 길이(초). 코드가 적힌 음표가 속한 마디의 박자(P[c.i].ts, 중간 변박 반영) 기준 */
   const n=mode==='b'?Math.max(1,Math.round((te-c.t)/bl)):1;/* '박마다'면 코드가 이어지는 동안 한 박 간격으로 반복 */
   for(let i=0;i<n;i++){const t0=c.t+i*bl;strum(v,t0,Math.min(te-t0,mode==='b'?bl:3),i?.8:1)}})}
 $('#play').onclick=()=>{if(playing){stop();return}
@@ -508,19 +571,29 @@ async function exportPdf(){/* A4 PDF로 저장(길면 여러 쪽, 줄 중간은 
  }catch(e){msg('PDF를 만들지 못했습니다')}
 }
 /* ===== 내보내기용 줄 나눠 배치: 줄이 마디 끝에서만 끝나고, 줄마다 마디 수가 비슷하며, 줄 폭에 맞춰 간격이 늘고 줎 ===== */
-function layoutMeasures(W,kw,U){
+function layoutMeasures(W,kw){
  /* 반환값: w[i]=i번째 음표의 가로 폭, r[i]=i번째 음표가 놓일 줄 번호 */
- const N=S.notes,ms=[];let cur=[],acc=0,lim=(S.pick>0&&S.pick<U)?S.pick:U;
- /* 1) 음표를 마디별로 묶는다(화면 그리기와 같은 규칙, 못갖춘마디 포함) */
- N.forEach((n,i)=>{if(acc>0&&acc+n.d>lim){ms.push(cur);cur=[];acc=0;lim=U}cur.push(i);acc+=n.d;if(acc>=lim){ms.push(cur);cur=[];acc=0;lim=U}});
+ const N=S.notes,ms=[],ex=[];let cur=[],acc=0,curTs=S.ts,lim=0,mLen=0;
+ /* 1) 음표를 마디별로 묶는다(화면 그리기와 같은 규칙: 마디 첫 음표의 n.ts로 박자가 바뀌고, 못갖춘마디 포함).
+      ex[i]: i번 음표 앞에 새 박자표를 그릴 여유(24px). 박자가 바뀌는 마디의 첫 음표에만 준다. */
+ N.forEach((n,i)=>{
+  if(acc>0&&acc+n.d>lim){ms.push(cur);cur=[];acc=0}/* 마디 길이를 넘으면 새 마디 */
+  if(acc===0){/* 새 마디 시작: 그 마디 첫 음표의 n.ts가 있으면 박자를 바꾼다 */
+   let changed=false;if(n.ts&&tsOk(n.ts)&&n.ts!==curTs){curTs=n.ts;changed=true}
+   mLen=tsLen(curTs);lim=(i===0&&S.pick>0&&S.pick<mLen)?S.pick:mLen;/* 첫 마디만 못갖춘마디 길이 */
+   if(i>0&&changed)ex[i]=24;/* 두 번째 마디부터 바뀐 박자표 자리 */
+  }
+  cur.push(i);acc+=n.d;
+  if(acc>=lim){ms.push(cur);cur=[];acc=0}
+ });
  if(cur.length)ms.push(cur);
- const bw=m=>m.reduce((s,i)=>s+28+3*N[i].d,0);/* 한 마디 안 음표들의 기본 폭 합 */
+ const bw=m=>m.reduce((s,i)=>s+28+3*N[i].d+(ex[i]||0),0);/* 한 마디 안 음표들의 기본 폭 합(박자표 여유 포함) */
  const av=k=>W-L-(k?56+kw:84+kw);/* k번째 줄에서 쓸 수 있는 폭(첫 줄은 음자리표·박자표 때문에 더 좁음) */
  let lines=null;
  /* 2) 줄 수를 1부터 늘려 가며, 마디를 고르게(차이 최대 1개) 나눠도 모두 들어가는 첫 경우를 고른다 */
  for(let Lc=1;Lc<=ms.length&&!lines;Lc++){
-  const base=Math.floor(ms.length/Lc),ex=ms.length%Lc,t=[];let p=0,ok=true;
-  for(let k=0;k<Lc;k++){const c=base+(k<ex?1:0),part=ms.slice(p,p+c);p+=c;
+  const base=Math.floor(ms.length/Lc),exn=ms.length%Lc,t=[];let p=0,ok=true;
+  for(let k=0;k<Lc;k++){const c=base+(k<exn?1:0),part=ms.slice(p,p+c);p+=c;
    if(part.length>1&&part.reduce((s,m)=>s+bw(m)+12,0)>av(k))ok=false;/* 마디가 하나뿐인 줄은 넘쳐도 어쌈 수 없음 */
    t.push(part)}
   if(ok)lines=t}
@@ -530,7 +603,7 @@ function layoutMeasures(W,kw,U){
  lines.forEach((part,k)=>{const sw=part.reduce((s,m)=>s+bw(m),0),room=av(k)-12*part.length;
   let f=Math.min(2.5,Math.max(.6,room/sw));/* 너무 늘거나 줄지 않게 제한 */
   if(k>0&&k===lines.length-1)f=Math.min(f,pf);/* 마지막 줄은 앞 줄보다 더 늘리지 않음 */
-  pf=f;part.forEach(m=>m.forEach(i=>{w[i]=(28+3*N[i].d)*f;r[i]=k}))});
+  pf=f;part.forEach(m=>m.forEach(i=>{w[i]=(28+3*N[i].d)*f+(ex[i]||0);r[i]=k}))});
  return{w,r}}
 /* ===== 작품 정보(가수·작사·작곡) 입력: 저장과 초기값 표시 ===== */
 ['sg','lw','cm','rh','nt'].forEach(k=>{$('#'+k).value=S[k]||'';$('#'+k).oninput=e=>{S[k]=e.target.value;save()}});/* 가수·작사·작곡·리듬·메모 */
@@ -1081,7 +1154,7 @@ function penUp(e){
   penUpdate(true);
   const g=pg;penClean();
   const i=sel>=0?sel+1:S.notes.length;
-  S.notes.splice(i,0,{p:g.mid,d:g.d,c:'',l:''});
+  insertNote(i,{p:g.mid,d:g.d,c:'',l:''});
   sel=i;ed=-1;rgm=false;chm=false;rep=false;
   all();
 }
@@ -1321,6 +1394,7 @@ function parseMusicXML(xml){
   */
   let divisions=1,key=0,keySet=false,ts='4/4',tsSet=false,bpm=90,bpmSet=false;
   const seq=[];
+  const mts={};/* mts[마디 번호] = 그 마디부터 바뀌는 박자(중간 변박). 첫 마디 이후 <attributes><time>이 바뀔 때마다 기록 */
   measures.forEach((me,mi)=>{
     let t=0;          /* 이 마디 안에서 지금 위치(divisions 단위). 음표 duration만큼씩 증가 */
     let last=null;    /* 직전에 읽은 음표 기록. <chord/>가 오면 이 음표에 음을 더합니다. */
@@ -1335,7 +1409,11 @@ function parseMusicXML(xml){
         const ff=el.querySelector('key fifths');
         if(ff&&!keySet){const k=parseInt(ff.textContent,10);if(!isNaN(k)){key=Math.max(-6,Math.min(6,k));keySet=true}}
         const tb=el.querySelector('time beats'),tt=el.querySelector('time beat-type');
-        if(tb&&tt&&!tsSet){const v=tb.textContent.trim()+'/'+tt.textContent.trim();ts=MX_TS.includes(v)?v:'4/4';tsSet=true}
+        if(tb&&tt){
+          const v=tb.textContent.trim()+'/'+tt.textContent.trim();
+          if(!tsSet){ts=MX_TS.includes(v)?v:'4/4';tsSet=true}/* 첫 박자표 = 곡 기본 박자 */
+          else if(mi>0&&MX_TS.includes(v))mts[mi]=v;/* 첫 마디 이후 또 나온 <time> = 그 마디부터 바뀌는 박자(중간 변박) */
+        }
         const sd=el.querySelector('sound[tempo]');
         if(sd&&!bpmSet&&+sd.getAttribute('tempo')>0){bpm=+sd.getAttribute('tempo');bpmSet=true}
         continue;
@@ -1414,10 +1492,18 @@ function parseMusicXML(xml){
   const recs=seq.filter(r=>r.voice===tgt&&(r.rest||r.p!=null));
   if(!recs.length)return{error:'음표를 찾지 못했습니다'};
 
-  /* E-2) seq 기록을 앱의 노트 객체 {p,d,c,l,ly,x,sl}로 바꿉니다. */
+  /* E-2) seq 기록을 앱의 노트 객체 {p,d,c,l,ly,x,sl,(ts)}로 바꿉니다.
+          · 중간 변박: mts[마디]에 그 마디부터 바뀔 박자가 있으면, 그 마디의 첫 음표에만 ts를 붙입니다.
+            (앱은 마디의 첫 음표에 ts가 있으면 그 마디부터 박자가 바뀌는 것으로 읽습니다)
+          · 직전 마디의 박자와 같은 값이면 굳이 ts를 붙이지 않습니다. */
   let nv=1; /* 가사 절 수(최소 1) */
+  let lastMi=-1,mxCurTs=ts; /* lastMi: 직전에 본 마디 번호 / mxCurTs: 지금 적용 중인 박자 */
   const notes=recs.map(r=>{
     const n={p:r.rest?null:r.p,d:mxSnapD(r.dur*4/r.div),c:r.c||'',l:''};
+    if(r.mi!==lastMi){/* 이 마디의 첫 음표 */
+      lastMi=r.mi;const nt=mts[r.mi];
+      if(nt&&nt!==mxCurTs){mxCurTs=nt;n.ts=nt}/* 그 마디부터 새 박자 */
+    }
     if(r.x&&r.x.length)n.x=r.x.slice(); /* 화음(쌓은 음)들 */
     let any=0;
     r.lyr.forEach((ly,ix)=>{
