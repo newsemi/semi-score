@@ -102,6 +102,18 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
    펼쳐지면 기존 건반 스타일을 그대로 쓴다. */
 #kb[hidden],.oct[hidden]{display:none!important}/* hidden 속성 규칙과 같은 뜻을 한 번 더 못박아 둠 */
 
+/* 좁은 화면(폰 375px 등) 보정: 버튼이 잘리거나 넘치지 않도록 간격·글자를 살짝 줄인다.
+   · 상단 바: 버튼 좌우 여백을 줄여 곡 제목 칸에 공간을 더 준다.
+   · 탭 바: 글자를 13px로 줄여 '가사·코드' 같은 긴 이름도 한 줄에 들어가게 한다.
+   · 음 길이 줄: 안내 글자를 숨겨 버튼들이 조금이라도 더 한 줄에 모이게 한다. */
+@media (max-width:420px){
+.topbar{gap:4px}
+.topbar #play{padding:0 9px}
+.topbar #cfg,.topbar #fbtn{padding:0 8px;font-size:14px}
+.tabs .tab{font-size:13px;padding:0 2px}
+#durs .hint{display:none}
+}
+
 /* 인쇄할 때: 상단 바는 제목만 남기고 한 줄 전체 폭을 쓰게 한다(버튼들은 .ui 규칙으로 이미 숨겨짐) */
 @media print{.topbar{display:block}.ttl{width:100%}}
 </style></head><body>
