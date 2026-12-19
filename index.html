@@ -10,7 +10,7 @@
 html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px);color-scheme:light dark}
 [hidden]{display:none!important}/* hidden 속성이 항상 이기도록 */
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;z-index:20;max-width:90%}#msg:empty{display:none}
-.typing .hd,.typing #kb,.typing #durs,.typing .oct,.typing .acts{display:none}/* 가사 모드: 건반·도구를 숨겨 악보 영역을 넓힘 */.typing #score{min-height:150px}
+.typing .hd,.typing .tabs,.typing #kb,.typing #durs,.typing .oct,.typing .qrow,.typing #rcs,.typing .acts{display:none}/* 가사 모드: 상단 바·탭 바·건반·도구 줄을 숨겨 악보 영역을 넓힘(가사 입력칸은 남김) */.typing #score{min-height:150px}
 body:not(.typing) #vs{display:none}/* 절 버튼은 가사 모드에서만 표시 */
 .hint{font-size:12px;color:var(--mut)}#durs button{min-height:40px;padding:0 8px}
 #bub{position:absolute;display:flex;flex-wrap:wrap;max-width:calc(100% - 8px);box-sizing:border-box;gap:2px;padding:4px;background:var(--fg);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.35);z-index:5}/* 선택한 음표 아래에 뜨는 편집 말풍선 */
@@ -18,7 +18,7 @@ body:not(.typing) #vs{display:none}/* 절 버튼은 가사 모드에서만 표�
 body{margin:0;height:100%;display:flex;flex-direction:column;overflow-y:auto;/* 세로로 [위: 입력 도구][아래: 악보] 배치 */background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 .wrap{width:100%;box-sizing:border-box;max-width:900px;margin:0 auto;padding:10px 10px 0}
 input,select,button{font:inherit;color:inherit}
-.ttl{width:100%;box-sizing:border-box;border:0;border-bottom:2px solid var(--ln);background:transparent;font-size:22px;font-weight:700;padding:6px 2px;margin-bottom:8px;border-radius:0}
+.ttl{flex:1 1 60px;min-width:0;width:auto;box-sizing:border-box;border:0;border-bottom:2px solid var(--ln);background:transparent;font-size:19px;font-weight:700;padding:4px 4px;margin:0;border-radius:0;height:42px}/* 상단 바 안에 들어가는 한 줄 제목 칸: 남는 폭을 모두 차지한다 */
 .ttl:focus,.f:focus{outline:2px solid var(--acc);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .row label{display:flex;gap:6px;align-items:center;color:var(--mut)}
@@ -62,10 +62,66 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 #lym .opt label{display:flex;gap:6px;align-items:center;min-height:36px;font-size:14px;color:var(--fg)}
 #lym .opt input{width:18px;height:18px;margin:0}
 #lym .row{margin:8px 0 0}
+
+/* ===================== 슬림 UI 개편(v3) =====================
+   목적: 상단 패널에 8~9줄이 쌓여 폰·아이패드 세로 화면에서 정작 중요한
+   악보(#score)가 너무 좁아지던 문제를 해결한다. 화면 위쪽을 3단계로 정리한다.
+     ① 상단 바 1줄(.topbar): ▶ 재생 · 곡 제목 · ⚙ 설정 · 📁 파일 ▾ 메뉴
+     ② 작업 탭 3개(.tabs): 🎵 음표 / 📝 가사·코드 / 🎼 마디·기호
+        → 고른 탭의 도구 줄(.tabpane)만 보여 준다.
+     ③ 건반(#kb)과 옥타브 안내(.oct)는 기본 접힘 → #kbTog(🎹 건반)로 펼침/접힘
+   색은 기존 변수(--bg, --fg, --card, --ln, --acc, --af, --sel)만 사용해
+   라이트/다크 모드가 자동으로 맞춰지게 한다. */
+
+/* ① 상단 바: 한 줄에 [재생][곡 제목(남는 폭 전부)][설정][파일 메뉴] */
+.topbar{display:flex;align-items:center;gap:6px;min-width:0}
+.topbar #play{flex:0 0 auto;padding:0 12px;white-space:nowrap}
+.topbar #cfg,.topbar #fbtn{flex:0 0 auto;padding:0 10px;white-space:nowrap;font-size:15px}
+.topbar button{min-height:42px}
+
+/* 📁 파일 ▾ 드롭다운 메뉴: 버튼 바로 아래 오른쪽 정렬로 뜨는 작은 패널.
+   position:relative인 .fmenu-wrap 안에서 absolute로 띄우므로
+   메뉴를 열어도 아래의 악보 배치를 밀지 않는다. */
+.fmenu-wrap{position:relative;flex:0 0 auto}
+#fbtn.on{background:var(--acc);color:var(--af);border-color:var(--acc);font-weight:700}/* 메뉴가 열려 있으면 버튼도 강조 */
+#fmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:200px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--card);border:1px solid var(--ln);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+#fmenu button{width:100%;min-height:42px;justify-content:flex-start;text-align:left;border:0;background:transparent;border-radius:9px;padding:0 10px;font-size:15px}
+#fmenu button:hover,#fmenu button:focus-visible{background:var(--sel)}/* 손가락/마우스가 올라간 항목 표시 */
+#fmenu .mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 0;padding:8px 6px 2px;border-top:1px solid var(--ln);font-size:12px;color:var(--mut)}
+#fmenu .mrow select{flex:1 1 auto;min-width:0;min-height:36px;border:1px solid var(--ln);background:var(--bg);color:var(--fg);border-radius:8px;padding:0 6px;font-size:13px}
+
+/* ② 작업 탭 3분할 바: 가로 폭을 셋이 똑같이 나눠 갖고, 활성 탭은 .on(파란 바탕) */
+.tabs{display:flex;gap:4px;padding:8px 0 2px}
+.tabs .tab{flex:1 1 0;min-width:0;min-height:40px;padding:0 4px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:10px}
+.tabpane{display:block}/* 탭별 도구 묶음. 활성 탭이 아닌 묶음은 hidden 속성으로 숨긴다 */
+.qrow{gap:4px}/* 🎵 음표 탭의 빠른 토글 줄: 좁은 화면에서 한 줄에 들어가도록 간격을 좁힘 */
+.qrow button{min-height:40px;padding:0 8px;font-size:13.5px;white-space:nowrap}/* ✍ 오선 입력·🎹 건반·🎸 TAB·⏱ 시간 입력 */
+#durs{gap:4px}/* 음 길이 버튼 줄도 간격을 살짝 좁혀 줄바꿈을 줄임 */
+
+/* ③ 건반 접힘: #kb와 .oct는 처음에 hidden 속성으로 접혀 있고(#kbTog로 펼침),
+   펼쳐지면 기존 건반 스타일을 그대로 쓴다. */
+#kb[hidden],.oct[hidden]{display:none!important}/* hidden 속성 규칙과 같은 뜻을 한 번 더 못박아 둠 */
+
+/* 인쇄할 때: 상단 바는 제목만 남기고 한 줄 전체 폭을 쓰게 한다(버튼들은 .ui 규칙으로 이미 숨겨짐) */
+@media print{.topbar{display:block}.ttl{width:100%}}
 </style></head><body>
 <div class="wrap hd">
+<!-- ① 상단 바 1줄: ▶ 재생 · 곡 제목(#ttl) · ⚙ 설정 · 📁 파일 ▾ 메뉴 -->
+<div class="topbar"><button id="play" class="pri ui">▶ 재생</button>
 <input id="ttl" class="ttl" placeholder="곡 제목" maxlength="60" aria-label="곡 제목">
-<div class="row ui"><button id="play" class="pri">▶ 재생</button><select id="cpm" aria-label="코드 연주" style="width:auto"><option value="s">코드 한 번</option><option value="b">코드 박마다</option><option value="o">멜로디만</option></select><button id="cfg">⚙ 설정</button><button id="clr">새 악보</button><button id="png">🖼 PNG</button><button id="pdf">📄 PDF</button><button id="sv">💾 저장</button><button id="opn" title="JSON · MusicXML(.xml/.musicxml) 열기">📂 열기</button><input id="open" type="file" accept=".json,.xml,.musicxml,application/json,text/xml,application/xml" hidden></div>
+<button id="cfg" class="ui">⚙ 설정</button>
+<!-- 📁 파일 ▾ 드롭다운 메뉴: 저장·열기·PNG·PDF·새 악보·코드 연주를 한곳에 모음 -->
+<div class="fmenu-wrap ui"><button id="fbtn" aria-haspopup="true" aria-expanded="false" aria-controls="fmenu" title="저장·열기·PNG·PDF 내보내기">📁 파일 ▾</button>
+<div id="fmenu" role="menu" hidden>
+<button id="sv" role="menuitem">💾 저장</button>
+<button id="opn" role="menuitem" title="JSON · MusicXML(.xml/.musicxml) 열기">📂 열기</button>
+<button id="png" role="menuitem">🖼 PNG</button>
+<button id="pdf" role="menuitem">📄 PDF</button>
+<button id="clr" role="menuitem">새 악보</button>
+<label class="mrow">코드 연주 <select id="cpm" aria-label="코드 연주"><option value="s">코드 한 번</option><option value="b">코드 박마다</option><option value="o">멜로디만</option></select></label>
+</div></div>
+<input id="open" type="file" accept=".json,.xml,.musicxml,application/json,text/xml,application/xml" hidden>
+</div>
 <div class="row ui" id="meta" hidden><label>빠르기 <input id="bpm" type="number" min="40" max="200"></label>
 <label>박자 <select id="ts" style="width:84px"><optgroup label="4분 기준"><option>1/4</option><option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>6/4</option><option>7/4</option></optgroup><optgroup label="2분 기준"><option>2/2</option><option>3/2</option><option>4/2</option></optgroup><optgroup label="8분 기준"><option>3/8</option><option>4/8</option><option>5/8</option><option>6/8</option><option>7/8</option><option>9/8</option><option>12/8</option></optgroup><optgroup label="16분 기준"><option>3/16</option><option>6/16</option><option>9/16</option><option>12/16</option></optgroup></select></label>
 <label>못갖춘마디 <select id="pk" style="width:104px"><option value="0">없음</option><option value="1">16분 길이</option><option value="2">8분 길이</option><option value="3">점8분 길이</option><option value="4">4분 길이</option><option value="6">점4분 길이</option><option value="8">2분 길이</option><option value="12">점2분 길이</option></select></label>
@@ -74,15 +130,35 @@ button.on,button.pri{background:var(--acc);color:var(--af);border-color:var(--ac
 <input id="sg" class="f" placeholder="가수" maxlength="40"><input id="lw" class="f" placeholder="작사" maxlength="40"><input id="cm" class="f" placeholder="작곡" maxlength="40"><input id="rh" class="f" list="rhl" placeholder="리듬·주법 (예: 칼립소)" maxlength="40"><datalist id="rhl"><option>칼립소</option><option>왈츠</option><option>쓰리핑거</option><option>투핑거</option><option>포핑거</option><option>아르페지오</option><option>보사노바</option><option>8비트 스트럼</option><option>16비트 스트럼</option><option>슬로우 발라드</option><option>셔플</option><option>레게</option></datalist><label>카포 <select id="cp" style="width:64px"><option value="0">없음</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></label><input id="nt" class="f" placeholder="연주 메모 (예: 엄지로 베이스 먼저)" maxlength="80"><label>가사 위치 <select id="lp" style="width:104px"><option value="n">음표 아래</option><option value="t">TAB 아래</option></select></label><label>음색 <select id="snd" style="width:104px"><option value="c">클래식 기타</option><option value="g">스틸 기타</option><option value="o">기존</option></select></label></div>
 </div>
 <div class="panel ui"><div class="wrap">
-<div class="row" id="durs"><span class="hint">다음 음 길이</span><button data-d="16">온</button><button data-d="12">점2분</button><button data-d="8">2분</button><button data-d="6">점4분</button><button data-d="4">4분</button><button data-d="3">점8분</button><button data-d="2">8분</button><button data-d="1">16분</button><button id="rst">쉼표</button></div>
+<!-- ② 작업 탭 3개: 고른 탭의 도구 줄(.tabpane)만 보여 준다 -->
+<div class="tabs" role="tablist" aria-label="작업 도구">
+<button class="tab on" data-tab="notes" role="tab" aria-selected="true">🎵 음표</button>
+<button class="tab" data-tab="lyrics" role="tab" aria-selected="false">📝 가사·코드</button>
+<button class="tab" data-tab="bars" role="tab" aria-selected="false">🎼 마디·기호</button>
+</div>
 
+<!-- 🎵 음표 탭: 빠른 토글 줄(오선 입력·건반·TAB·시간 입력) + 음 길이 줄 -->
+<div class="tabpane" data-pane="notes">
+<div class="row qrow"><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button><button id="kbTog" aria-pressed="false" aria-controls="kb" title="건반 펼치기/접기">🎹 건반</button><button id="tab" title="기타 TAB 악보 표시">🎸 TAB</button><button id="tmi" title="건반을 누른 시간만큼 음 길이 정하기">⏱ 시간 입력</button></div>
+<div class="row" id="durs"><span class="hint">다음 음 길이</span><button data-d="16">온</button><button data-d="12">점2분</button><button data-d="8">2분</button><button data-d="6">점4분</button><button data-d="4">4분</button><button data-d="3">점8분</button><button data-d="2">8분</button><button data-d="1">16분</button><button id="rst">쉼표</button></div>
+</div>
+
+<!-- 📝 가사·코드 탭: 코드·가사 입력칸 + 가사 모드·가사 일괄 입력 / 절 버튼(가사 모드일 때만 보임) / 코드 추천 -->
+<div class="tabpane" data-pane="lyrics" hidden>
+<div class="row"><input id="chord" class="f" placeholder="코드 (예: Am7)" autocomplete="off" aria-label="코드"><input id="lyr" class="f" placeholder="가사 (Enter: 다음 음)" autocomplete="off" aria-label="가사"><button id="tm">✏ 가사 모드</button><button id="lyb" title="붙여넣은 가사를 음표에 차례로 채웁니다">📋 가사 일괄 입력</button></div>
 <div class="row" id="vs"></div>
-<div class="row"><input id="chord" class="f" placeholder="코드 (예: Am7)" autocomplete="off" aria-label="코드"><input id="lyr" class="f" placeholder="가사 (Enter: 다음 음)" autocomplete="off" aria-label="가사"><button id="tm">✏ 가사 모드</button><button id="lyb" title="붙여넣은 가사를 음표에 차례로 채웁니다">📋 가사 일괄 입력</button><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button></div>
+<div class="row" id="rcs"><button id="rec">🎸 코드 추천</button><button id="rfa">빈 마디 채우기</button><select id="rmd" aria-label="코드 분위기" style="width:auto"><option value="b">기본</option><option value="r">풍부(7th)</option><option value="j">재즈풍</option></select><select id="rky" aria-label="장조 단조" style="width:auto"><option value="a">장·단조 자동</option><option value="maj">장조</option><option value="min">단조</option></select><label class="hint"><input type="checkbox" id="rau" checked> 자동 추천</label><label class="hint"><input type="checkbox" id="rez"> 쉬운 코드</label><span id="rch" style="display:contents"></span></div>
+</div>
+
+<!-- 🎼 마디·기호 탭: 마디 기호 + 마디 박자(변박) -->
+<div class="tabpane" data-pane="bars" hidden>
 <div class="row" id="mkr"><span class="hint">마디 기호</span><button data-mk="rb">|: 시작</button><button data-mk="rf">:| 끝</button><button data-mk="v1">1.괄호</button><button data-mk="v2">2.괄호</button><button data-mk="sg">세뇨</button><button data-mk="cd">코다</button><button data-mk="tc">To Coda</button><button data-mk="fn">Fine</button><select id="mkj" aria-label="마디 끝 점프" style="width:auto"><option value="">점프 없음</option><option value="dc">D.C.</option><option value="dcF">D.C. al Fine</option><option value="dcC">D.C. al Coda</option><option value="ds">D.S.</option><option value="dsF">D.S. al Fine</option><option value="dsC">D.S. al Coda</option></select></div>
 <div class="row" id="mtsr"><label class="hint">마디 박자 <select id="mts" aria-label="선택한 마디의 박자" style="width:auto" disabled><option value="">기본(해제)</option><optgroup label="4분 기준"><option>1/4</option><option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>6/4</option><option>7/4</option></optgroup><optgroup label="2분 기준"><option>2/2</option><option>3/2</option><option>4/2</option></optgroup><optgroup label="8분 기준"><option>3/8</option><option>4/8</option><option>5/8</option><option>6/8</option><option>7/8</option><option>9/8</option><option>12/8</option></optgroup><optgroup label="16분 기준"><option>3/16</option><option>6/16</option><option>9/16</option><option>12/16</option></optgroup></select></label><span class="hint" id="mtsh">음표를 선택하면 그 마디의 박자를 바꿀 수 있습니다</span></div>
-<div class="row" id="rcs"><button id="rec">🎸 코드 추천</button><button id="rfa">빈 마디 채우기</button><select id="rmd" aria-label="코드 분위기" style="width:auto"><option value="b">기본</option><option value="r">풍부(7th)</option><option value="j">재즈풍</option></select><select id="rky" aria-label="장조 단조" style="width:auto"><option value="a">장·단조 자동</option><option value="maj">장조</option><option value="min">단조</option></select><label class="hint"><input type="checkbox" id="rau" checked> 자동 추천</label><label class="hint"><input type="checkbox" id="rez"> 쉬운 코드</label><span id="rch" style="display:contents"></span></div>
-<div class="oct"><span id="ov"></span><button id="tab" style="margin-left:8px;min-height:32px;padding:0 8px">🎸 TAB</button><button id="tmi" style="margin-left:8px;min-height:32px;padding:0 8px">⏱ 시간 입력</button></div>
-<div id="kb"></div>
+</div>
+
+<!-- ③ 옥타브 안내(.oct)와 건반(#kb): 기본은 접힘(hidden). 🎹 건반(#kbTog)을 누르면 펼쳐진다 -->
+<div class="oct" hidden><span id="ov"></span></div>
+<div id="kb" hidden></div>
 </div></div>
 <div id="lym" hidden role="dialog" aria-modal="true" aria-labelledby="lymt">
  <div class="card">
@@ -309,7 +385,7 @@ g+='</g>';x+=w;acc+=n.d;if(n.rf)RP.push({x:x+3,r,e:1});/* 도돌이표(끝) 위�
 g=stems(g);/* 자리표시를 기둥·꼬리·빔으로 교체 */ends[r]=x;/* 마지막 줄의 끝 위치 */g+=slurSvg(ends,kw,W)+rptSvg(RP)+voltaSvg(ends)+navSvg(ends);LE=ends;LC=cnt;/* 이음줄·도돌이표·1/2번 괄호를 얹고, 줄 끝 정보를 저장 */let h='';for(let k=0;k<=r;k++){const xe=expW?(ends[k]||W-L)-9:W-L;/* 출력: 오선을 줄의 마지막 마디선까지만 그림(빈 마디처럼 보이는 여백 제거) */for(let j=0;j<5;j++)h+=`<line x1="${L}" x2="${xe}" y1="${B(k)-j*SP}" y2="${B(k)-j*SP}" stroke="${c}" stroke-width="1" opacity=".6"/>`;
 if(S.tab)h+=tabStaff(B(k),xe);h+=bar(L,k)+`<text transform="translate(${L+3} ${B(k)+9}) scale(1.15 1.35)" font-size="68" fill="${c}" font-family="'Noto Music','Apple Symbols','Segoe UI Symbol','Bravura Text',serif">𝄞</text>`;
 for(let i=0;i<kk;i++){const st=(S.key>0?KS_S:KS_F)[i];h+=`<text x="${48+i*9}" y="${B(k)-(st-30)*5+5}" font-size="16" fill="${c}">${S.key>0?'♯':'♭'}</text>`}if((S.nv||1)>1)for(let v=0;v<S.nv;v++)h+=`<text x="1" y="${B(k)+44+v*18+(S.tab&&S.lp==='t'?TH:0)}" font-size="11" fill="var(--mut)">${v+1}.</text>`;if(k===0){const[a,b]=String(firstTs||S.ts).split('/');h+=`<text x="${62+kw}" y="${B(0)-21}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${a}</text><text x="${62+kw}" y="${B(0)-1}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${b}</text>`}}
-if(!S.notes.length)h+=`<text x="${W/2}" y="${B(0)+60}" text-anchor="middle" font-size="14" fill="var(--mut)">아래 건반을 누르면 음표가 들어갑니다</text>`;
+if(!S.notes.length)h+=`<text x="${W/2}" y="${B(0)+60}" text-anchor="middle" font-size="14" fill="var(--mut)">오선을 누르거나 🎹 건반을 펼쳐 음표를 넣습니다</text>`;
 const bx=$('#score'),sv=bx.scrollTop;/* 다시 그리기 전 스크롤 위치 저장 */
 bx.innerHTML=`<svg width="${W}" height="${(r+1)*RH+6}" role="img" aria-label="악보">${h}${g}</svg>`;
 bx.scrollTop=sv;/* 저장한 위치 복원 */
@@ -323,7 +399,7 @@ document.querySelectorAll('#durs button').forEach(b=>b.classList.toggle('on',+b.
      새로 들어온 음표로 그 n.ts를 물려준다(새 음표가 마디 첫 자리를 그대로 물려받으므로 결과가 유지된다). */
 function insertNote(i,n){const o=S.notes[i];if(o&&o.ts){n.ts=o.ts;delete o.ts}S.notes.splice(i,0,n)}
 const all=()=>{render();sync();save()};
-function buildKeys(){let all='';/* 옥타브 2~6을 가로로 나란히 만든다(한 화면에 한 옥타브) */for(let o=2;o<=6;o++)all+=`<div class="oc">${octKeys(o)}</div>`;$('#kb').innerHTML=all;$('#kb').scrollLeft=(oct-2)*$('#kb').clientWidth;/* 현재 옥타브 위치로 이동 */}
+function buildKeys(){let all='';/* 옥타브 2~6을 가로로 나란히 만든다(한 화면에 한 옥타브) */for(let o=2;o<=6;o++)all+=`<div class="oc">${octKeys(o)}</div>`;$('#kb').innerHTML=all;kbGoOct();/* 현재 옥타브 위치로 이동(건반이 접혀 있으면 아무 것도 하지 않음) */}
 function octKeys(o){/* o번 옥타브 건반 HTML을 만들어 돌려준다 */const W=[0,2,4,5,7,9,11,12],N=['도','레','미','파','솔','라','시','도'],E='CDEFGABC';let h='';
 W.forEach((s,i)=>h+=`<button class="w" data-s="${s}" data-o="${o}"><b>${N[i]}</b><small>${E[i]}</small></button>`);
 [[0,1],[1,3],[3,6],[4,8],[5,10]].forEach(([i,s])=>h+=`<button class="k" style="left:${(i+1)*12.5-3.5}%" data-s="${s}" data-o="${o}" aria-label="반음 올린 음">♯</button>`);return h}
@@ -361,7 +437,7 @@ $('#rst').onclick=()=>{const i=sel>=0?sel+1:S.notes.length;insertNote(i,{p:null,
 
 
 
-$('#kb').addEventListener('scroll',()=>{/* 건반을 밀어서 옥타브가 바뀌면 현재 옥타브를 계산해 표시 */oct=2+Math.round($('#kb').scrollLeft/$('#kb').clientWidth);$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동'});
+$('#kb').addEventListener('scroll',()=>{/* 건반을 밀어서 옥타브가 바뀌면 현재 옥타브를 계산해 표시 */if(!$('#kb').clientWidth)return;/* 접혀 있을 때는 나눗셈을 피함 */oct=2+Math.round($('#kb').scrollLeft/$('#kb').clientWidth);$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동'});
 $('#chord').oninput=e=>{if(S.notes[sel]){S.notes[sel].c=e.target.value;render();save()}};
 $('#lyr').oninput=e=>{const n=S.notes[sel];if(n){sl(n,cv,e.target.value);render();save()}};
 $('#lyr').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sel=Math.min(sel+1,S.notes.length-1);all();$('#lyr').focus()}};
@@ -620,7 +696,16 @@ function transpose(st){
  all();msg('조옮김 '+(st>0?'+':'')+st+'반음')}
 $('#tup').onclick=()=>transpose(1);$('#tdn').onclick=()=>transpose(-1);
 /* ===== 가사 모드: 가사·코드를 입력할 때 건반·도구를 숨겨 악보가 잘 보이게 한다 ===== */
-function setTyping(on){document.body.classList.toggle('typing',on);$('#tm').textContent=on?'🎹 건반 보기':'✏ 가사 모드';render()}
+function setTyping(on){
+  document.body.classList.toggle('typing',on);/* body.typing: CSS가 상단 바·탭·건반·도구 줄을 숨겨 악보를 넓힘 */
+  $('#tm').textContent=on?'🎹 건반 보기':'✏ 가사 모드';
+  /* 가사 모드는 📝 가사·코드 탭의 입력칸(#chord·#lyr)을 쓰는 상태이므로,
+     들어갈 때는 가사·코드 탭으로 바꾸고, 빠져나올 때는 들어가기 전 보던 탭으로 돌아간다.
+     (탭 바 자체는 typing CSS로 숨겨지고, 가사 입력칸 줄만 남아 악보가 넓어진다) */
+  if(on){tabBeforeTyping=curTab;if(curTab!=='lyrics')setTab('lyrics')}
+  else setTab(tabBeforeTyping||'notes');
+  render();
+}
 $('#tm').onclick=()=>setTyping(!document.body.classList.contains('typing'));
 ['chord','lyr'].forEach(id=>$('#'+id).addEventListener('focus',()=>{if(!document.body.classList.contains('typing'))setTyping(true)}));/* 입력칸을 누르면 자동으로 가사 모드 */
 /* ===== 음표 편집 말풍선: 악보에서 음표를 탭하면 그 음표 아래에 뜨는 버튼 막대 ===== */
@@ -771,11 +856,82 @@ function qd(){/* 누른 시간 → 가장 가까운 음 길이(16분음표 개�
  const u=(performance.now()-tdn)/1000/(15/S.bpm),c=[1,2,4,8,16];let b=c[0];/* u: 누른 시간이 16분음표 몇 개 길이인지 */
  c.forEach(v=>{if(Math.abs(Math.log(u/v))<Math.abs(Math.log(u/b)))b=v});return b}/* 비율(로그)로 가장 가까운 길이 선택 */
 $('#tab').onclick=()=>{S.tab=!S.tab;if(S.tab)msg('TAB 아래 작은 숫자는 왼손 손가락입니다(1 검지·2 중지·3 약지·4 소지)');all()};
-$('#tmi').onclick=()=>{tmo=!tmo;$('#tmi').classList.toggle('on',tmo);msg(tmo?'건반을 누르는 시간만큼 음 길이가 정해집니다':'길이 버튼으로 정하는 방식으로 돌아갑니다')};
+$('#tmi').onclick=()=>{tmo=!tmo;$('#tmi').classList.toggle('on',tmo);/* 시간 입력은 건반을 누른 시간을 재므로, 건반이 접쳐 있으면 자동으로 펼쳐 준다 */if(tmo&&$('#kb').hidden)setKb(true);msg(tmo?'건반을 누르는 시간만큼 음 길이가 정해집니다':'길이 버튼으로 정하는 방식으로 돌아갑니다')};
 $('#png').onclick=exportPng;$('#pdf').onclick=exportPdf;
 $('#cfg').onclick=()=>{$('#meta').hidden=!$('#meta').hidden};/* ⚙ 설정 버튼: 빠르기·박자·조 줄 접기/펴기 */
+
+/* ===== 슬림 UI 동작: ① 📁 파일 메뉴 · ② 작업 탭 전환 · ③ 건반 접기/펴기 =====
+   화면 모양은 위 CSS(①~③)가 맡고, 여기서는 열고 닫고 고르는 '동작'만 담당한다.
+   기존 버튼(#sv, #opn, #png, #pdf, #clr, #cpm, #pen, #tab, #tmi 등)의
+   id와 핸들러는 하나도 바꾸지 않았으므로 기능은 그대로다. */
+
+/* ① 📁 파일 ▾ 드롭다운 메뉴 -------------------------------------------------
+   open=true면 메뉴를 펼치고 false면 접는다. 버튼의 .on(강조)과
+   aria-expanded(보조기기용 '펼쳐짐' 상태)도 함께 맞춘다. */
+function fileMenu(open){
+  $('#fmenu').hidden=!open;
+  $('#fbtn').classList.toggle('on',open);
+  $('#fbtn').setAttribute('aria-expanded',open?'true':'false');
+}
+/* 📁 파일 ▾ 버튼: 누를 때마다 열기↔닫기 */
+$('#fbtn').onclick=e=>{e.stopPropagation();fileMenu($('#fmenu').hidden)};
+/* 메뉴 안의 버튼을 누르면 메뉴를 닫는다.
+   예외: '새 악보'(#clr)는 실수로 지우지 않도록 '한 번 더 누르면 지움' 확인 상태(armed)를 거치므로,
+   첫 번째 누름(방금 armed가 켜진 순간)에는 메뉴를 열어 둔 채로 두고, 두 번째 누름에서 실제로 지우고 닫는다.
+   (버튼 자신의 onclick이 먼저 실행된 뒤 이벤트가 메뉴로 올라오므로 armed의 최신 값을 볼 수 있다) */
+$('#fmenu').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='clr'&&armed)return;
+  fileMenu(false);
+});
+/* 코드 연주 셀렉트(#cpm)를 바꾸면 메뉴를 닫는다 */
+$('#fmenu').addEventListener('change',e=>{if(e.target.id==='cpm')fileMenu(false)});
+/* 메뉴 바깥(문서의 아무 곳)을 누르면 닫는다. #fbtn은 제외해 버튼의 열기/닫기 토글이 살아 있게 한다. */
+document.addEventListener('pointerdown',e=>{
+  if(!$('#fmenu').hidden&&!e.target.closest('#fmenu,#fbtn'))fileMenu(false);
+});
+/* ESC 키로도 메뉴를 닫는다 */
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#fmenu').hidden)fileMenu(false)});
+
+/* ② 작업 탭(🎵 음표 / 📝 가사·코드 / 🎼 마디·기호) -------------------------
+   curTab: 지금 보고 있는 탭 이름.
+   tabBeforeTyping: 가사 모드에 들어가기 전에 보던 탭(가사 모드를 벗어나면 그 탭으로 되돌려 준다). */
+let curTab='notes',tabBeforeTyping='notes';
+function setTab(t){
+  curTab=t;
+  /* 탭 버튼: 고른 탭만 .on/aria-selected=true */
+  document.querySelectorAll('.tabs .tab').forEach(b=>{
+    const on=b.dataset.tab===t;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-selected',on?'true':'false');
+  });
+  /* 탭 내용: 고른 탭의 .tabpane만 hidden을 풀고 나머지는 숨긴다 */
+  document.querySelectorAll('.tabpane').forEach(p=>{p.hidden=p.dataset.pane!==t});
+  /* 탭을 바꾼 직후에도 선택된 음표·음 길이·TAB·코드 후보 같은 표시가
+     현재 상태와 어긋나지 않도록 sync()로 버튼·입력칸을 다시 맞춘다 */
+  sync();
+}
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setTab(b.dataset.tab)});
+
+/* ③ 건반 접기/펴기(#kbTog) ------------------------------------------------
+   오선 터치 드래그(#pen)가 주력이라 건반(#kb)과 옥타브 안내(.oct)는 처음엔 접어 둔다.
+   #kbTog를 누르면 펼치고, 다시 누르면 접는다.
+   주의: #kb가 hidden일 때는 clientWidth가 0이므로, 펼친 '직후'에 현재 옥타브 위치를 다시 계산해
+   scrollLeft=(oct-2)*clientWidth 로 옮겨야 건반이 지금 옥타브(기본 4옥타브)에서 시작한다. */
+function kbGoOct(){/* 건반이 보일 때만 현재 옥타브 위치로 스크롤 */
+  const kb=$('#kb');if(!kb.hidden&&kb.clientWidth)kb.scrollLeft=(oct-2)*kb.clientWidth;
+}
+function setKb(open){
+  const kb=$('#kb'),oc=document.querySelector('.oct'),btn=$('#kbTog');
+  kb.hidden=!open;oc.hidden=!open;/* 건반과 옥타브 안내 줄을 함께 접거나 펼침 */
+  btn.classList.toggle('on',open);btn.setAttribute('aria-pressed',open?'true':'false');
+  if(open){kbGoOct();$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동'}
+  render();/* 펼침으로 악보 높이가 달라지므로 한 번 다시 그린다 */
+}
+$('#kbTog').onclick=()=>setKb($('#kb').hidden);
+
 $('#ttl').value=S.title;$('#bpm').value=S.bpm;$('#ts').value=S.ts;$('#ky').value=S.key||0;$('#pk').value=S.pick||0;buildKeys();all();
-addEventListener('resize',()=>{render();$('#kb').scrollLeft=(oct-2)*$('#kb').clientWidth});/* 화면 크기가 바뀌면 악보를 다시 그리고 건반 위치도 맞춤 */
+addEventListener('resize',()=>{render();kbGoOct()});/* 화면 크기가 바뀌면 악보를 다시 그리고 건반 위치도 맞춤(접혀 있으면 건너뜀) */
 
 /* ============================================================
    v2 추가 기능
