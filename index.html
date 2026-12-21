@@ -2996,7 +2996,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lym').hidden)closeLy()}
      1) 음이름·주파수 변환 : freqToMidi(midiToFreq) · midiToName · cents 계산 (순수 함수, 테스트하기 쉬움)
      2) 피치 검출 detectPitch() : Web Audio API의 AnalyserNode가 준 시간영역 파형에서
         YIN(누적 평균 정규화 차분) 방법으로 기본 주파수를 찾는다.
-     3) 마이크 캡처 Mic : getUserMedia → MediaStreamSource → AnalyserNode → 70ms 간격으로 detectPitch
+     3) 마이크 캡처 Mic : getUserMedia → MediaStreamSource → AnalyserNode → 음표 입력 50ms · 튜너 70ms 간격으로 detectPitch
      4) createMicTracker() : 지속음이 중복 입력되지 않게 '안정 구간 + 쿨다운 + 무음 재무장'을 관리
      5) 기타 튜너 UI (#tuner) : 감지 음이름·주파수·±50 cents 게이지·표준 6줄 버튼
      6) 마이크 음표 입력 (#mic) : 감지한 음을 (조표 음계에 맞춰) 4분음표로 악보 끝/선택 뒤에 넣는다
@@ -3120,14 +3120,29 @@ function snapMidiToScale(m,key){
 }
 
 /* ---------- 4) 마이크 음표 입력 추적기 ----------
-   createMicTracker(opts): detectPitch 결과 p를 70ms 간격으로 feed(p, now)에 넣으면
+   createMicTracker(opts): detectPitch 결과 p를 50ms 간격(음표 입력 모드 · v11)으로 feed(p, now)에 넣으면
    '새 음이 시작됐다'고 판단될 때만 MIDI 번호를 돌려주고, 그 밖에는 null을 돌려준다.
-   [중복 입력 방지 4단계]
-     · 안정 구간: 같은 음이 holdFrames번(기본 2번) 또는 holdMs(80ms) 이상 유지돼야 인정 → 순간 잡음 무시.
-     · 쿨다운: 한 음을 넣은 뒤 cooldownMs(300ms) 동안은 새 음을 넣지 않는다.
+   [v11 감도·타이밍 튜닝 — 2026-12-22 세미님 실제 기타 테스트 피드백 반영]
+     v10은 2배음(한 옥타브 위) 꼬리 제거에는 성공했지만 "아직 살짝 못 받는 음인지 시간 때문인지 입력 누락이 좀 있다"는
+     피드백이 있었다. 그래서 2배음 방지 로직(octaveTailMs·octaveSemitones·attackRatio·attackMinRms·octaveLock과
+     detectPitch의 옥타브 보정)은 손대지 않고, 음표 입력 쪽 문턱만 아래처럼 낮추고 반응을 빠르게 풀었다.
+     (튜너는 세미님이 "확실히 좋아졌다"고 확인한 v10 그대로 둔다 — Mic.start의 튜너 폴링 70ms·rmsMin 0.006 유지)
+   [중복 입력 방지 4단계] — 괄호 안은 50ms 폴링 기준 체감 시간
+     · 안정 구간: 같은 음이 holdFrames번(기본 2번 = 약 100ms) 또는 holdMs(80ms) 이상 유지돼야 인정 → 순간 잡음 무시.
+       (holdFrames 2는 v10 그대로. 70ms일 때 140ms였던 확정 시간이 50ms에서는 약 100ms로 짧아져 반응이 빠르다.
+        holdMs 80은 타이머가 순간적으로 늦어질 때를 위한 시간 기준 안전장치로 그대로 둔다.)
+     · 쿨다운: 한 음을 넣은 뒤 cooldownMs(200ms = 약 4프레임) 동안은 새 음을 넣지 않는다.
+       (v10 300ms → 200ms: 경쾌한 '띵가딩' 연속 퉁김을 줄였다. 같은 음 지속음은 쿨다운이 지나도 armed=false가 막는다.)
      · 재무장(armed): 마지막으로 넣은 음과 같은 음이 계속 울리면(기타 줄의 여운) armed=false라 다시 넣지 않는다.
-       무음이 rearmMs(120ms) 이상 이어지면 armed=true로 풀려 같은 줄을 다시 튕겨도 새 음으로 들어간다.
-       다른 높이의 음이 이어질 때(레가토)는 changeFrames(3번) 안정되면 쿨다운 뒤 새 음으로 인정한다.
+       무음이 rearmMs(100ms = 약 2프레임) 이상 이어지면 armed=true로 풀려 같은 줄을 다시 튕겨도 새 음으로 들어간다.
+       (v10 120ms → 100ms: 같은 줄을 빨리 두 번 튕겨도 사이의 짧은 무음을 재무장으로 인정한다.)
+       다른 높이의 음이 이어질 때(레가토)는 changeFrames(2번 = 약 100ms) 안정되면 쿨다운 뒤 새 음으로 인정한다.
+       (v10 3번 → 2번: 다른 음으로 넘어갈 때 약 100ms면 확정된다.)
+     · 문턱값: minRms .009 (v10 .015 → 살살 친 고음/클래식기타 줄도 잡는다. detectPitch 하한 .008과 함께
+       주변 잡음은 걸러진다), minClarity .65 (v10 .72 → 튜너와 같은 선명도 기준. 여운이 약해도 음높이가
+       또렷한 소리는 받는다).
+     · 같은 음 재입력은 '무음 재무장'을 거쳐야 한다(기본 유지): armed=false일 때 뚜렷한 새 어택만으로 같은 음을
+       다시 받는 규칙은 여운 중 손가락 흔들림이 중복 입력이 될 위험이 있어 검토만 하고 넣지 않았다.
      · 2배음 꼬리 무시(v10): 직전에 넣은 음의 정확히 한 옥타브 위(midi === lastMidi+12)가
        octaveTailMs(1200ms) 안에, '뚜렷한 새 어택' 없이 들어오면 기타 줄의 2배음이 순간적으로 세져
        잘못 잡힌 꼬리로 보고 버린다(피치 검출의 옥타브 보정을 통과한 잔여 오류를 여기서 한 번 더 막는다).
@@ -3139,7 +3154,10 @@ function snapMidiToScale(m,key){
        · 한 번 꼬리로 버린 뒤에는 octaveLock=true로 잠가 두어, 잔향이 길게 남아(1200ms를 넘어) 같은 오류가
          계속돼도 다시 새 음으로 받지 않는다. 무음 재무장 또는 진짜 어택(새로 튕김)이 오면 풀린다. */
 function createMicTracker(o){
- const C=Object.assign({holdFrames:2,holdMs:80,changeFrames:3,cooldownMs:300,rearmMs:120,minRms:.015,minClarity:.72,
+ /* v11 기본값 — 바로 위 주석의 이유 참고.
+    · 바뀐 값(음표 입력만): changeFrames 3→2 · cooldownMs 300→200 · rearmMs 120→100 · minRms .015→.009 · minClarity .72→.65
+    · 2배음 방지용 옥타브 값들(octaveTailMs 1200 · octaveSemitones 12 · attackRatio 1.35 · attackMinRms .02)은 v10 그대로 유지한다. */
+ const C=Object.assign({holdFrames:2,holdMs:80,changeFrames:2,cooldownMs:200,rearmMs:100,minRms:.009,minClarity:.65,
    octaveTailMs:1200,octaveSemitones:12,attackRatio:1.35,attackMinRms:.02},o||{});
  let armed=true,cand=null,candN=0,candAt=0,candAttack=false,lastAdd=-1e9,lastMidi=null,silentAt=null,prevRms=0,octaveLock=false;
  return{
@@ -3220,8 +3238,14 @@ const Mic={
    onStatus&&onStatus('마이크 준비 완료 · 소리를 들려주세요','ok');
    /* v10: 튜너는 기타 줄의 잔향(여운)을 더 오래 잡으려고 소리 크기 하한을 절반(0.006)으로 낮춘다.
       낮아진 하한에서 끓는 잡음/배경음은 튜너 안정화(createTunerStabilizer)의 선명도 문턱(0.65)과 홀드 로직이 걸러 낸다.
-      음표 입력 모드는 예전 그대로 0.012이다(추적기의 minRms 0.015가 다시 한 번 거름). */
-   const rmsMin=mode==='tuner'?.006:.012;
+      v11: 음표 입력 모드는 0.012 → 0.008로 더 낮춘다. 살살 친 고음 줄·클래식 기타의 여린 소리도 detectPitch 문턱을
+      통과하게 한 뒤, 추적기(minRms 0.009 · minClarity 0.65)가 잡음과 잔향을 다시 한 번 거른다. 튜너는 0.006 그대로. */
+   const rmsMin=mode==='tuner'?.006:.008;
+   /* v11: 폴링 간격도 모드별로 나눈다. 음표 입력은 70ms → 50ms(초당 20회)로 더 자주 봐서, 70ms 사이에 지나가 버리던
+      짧은 어택과 연속 음을 덜 놓친다(폰에서도 초당 20회 분석이면 충분히 가볍다).
+      튜너는 세미님이 "확실히 좋아졌다"고 확인한 v10의 70ms(초당 약 14회)를 그대로 유지해, 안정화기
+      (createTunerStabilizer)의 2프레임 확인 시간(약 140ms)과 스무딩 체감이 달라지지 않게 한다. */
+   const pollMs=mode==='tuner'?70:50;
    if(this.timer)clearInterval(this.timer);
    this.timer=setInterval(()=>{
     if(!this.analyser||!this.mode)return;
@@ -3235,7 +3259,7 @@ const Mic={
      const now=performance.now();
      if(this.onFrame)this.onFrame(p,now);
     }catch(e){}
-   },70);/* 초당 약 14번 분석: 폰에서도 가볍고 반응은 충분히 빠르다 */
+   },pollMs);/* 튜너 70ms(초당 약 14회, v10 그대로) · 음표 입력 50ms(초당 20회) */
    return true;
   }catch(err){
    if(this.mode===mode){onStatus&&onStatus(micErrMsg(err),'err');this.stop()}
