@@ -923,27 +923,84 @@ function pluck(m,tb){/* MIDI 번호 m의 줄 튕김 소리(2.4초). tb: 'c' 클�
   dl=cl?1:.5,/* 되돌이 고리의 필터가 늘리는 지연(샘플): 클래식은 3점 평균(1), 스틸은 2점 평균(.5) */
   D=sr/f-dl,N=Math.floor(D-.5),fr=D-N,C=(1-fr)/(1+fr),/* 소수점 길이 보정(올패스) */
   dec=Math.pow(.5,1/(f*(cl?.85:1.2))),/* 소리가 반으로 줄어드는 시간: 클래식 약 .85초, 스틸 약 1.2초 */
-  L=Math.floor(sr*2.4),sm=cl?.8:.45;/* sm: 처음 잡음을 얼마나 부드럽게(어둡게) 할지 */
+  L=Math.floor(sr*2.4),sm=cl?.86:.45;/* sm: 처음 잡음을 얼마나 부드럽게(어둡게) 할지 — 클래식(.86)은 스틸(.45)보다 어둡게 */
  b=a.createBuffer(1,L,sr);const d=b.getChannelData(0),R=new Float32Array(N);let z=0,mean=0;
- for(let i=0;i<N;i++){z=z*sm+(Math.random()*2-1)*(1-sm);R[i]=z;mean+=z}/* 부드러운 잡음 = 줄을 튕긴 처음 모양 */
+ for(let i=0;i<N;i++){z=z*sm+(Math.random()*2-1)*(1-sm);R[i]=z;if(!cl)mean+=z}/* 부드러운 잡음 = 줄을 튕긴 처음 모양(스틸은 예전 계산 그대로 평균도 이 자리에서 더한다) */
+ if(cl){/* 클래식(나일론)만: 처음 잡음을 3점 평균[.25 .5 .25]으로 한 번 더 이어 둔다.
+   → 튕기는 순간의 쨍한 금속성 잡음(하프시코드·스틸 줄 같은 '팅' 소리)을 눅여 손끝으로 뜯은 소리에 가깝게 한다.
+   되돌이 고리 안의 3점 평균 필터는 그대로 두므로 고음이 빨리 사라지는 따뜻한 지속음은 유지된다. */
+  const T=new Float32Array(N);
+  for(let i=0;i<N;i++)T[i]=.25*R[(i+N-1)%N]+.5*R[i]+.25*R[(i+1)%N];
+  R.set(T);
+  for(let i=0;i<N;i++)mean+=R[i];
+ }
  mean/=N;for(let i=0;i<N;i++)R[i]-=mean;
  let k=0,px=0,p2=0,pl=0,pa=0,pk=0;
  for(let i=0;i<L;i++){const x=R[k],lp=(cl?.25*x+.5*px+.25*p2:.5*(x+px))*dec;p2=px;px=x;/* 앞뒤 평균: 고음부터 사라짐(클래식은 3점이라 더 부드럽게) */const ap=C*lp+pl-C*pa;pl=lp;pa=ap;R[k]=ap;d[i]=x;k=(k+1)%N;pk=Math.max(pk,Math.abs(x))}
  for(let i=0;i<L;i++)d[i]/=(pk||1);/* 가장 큰 값이 1이 되게 */
  return KB[key]=b}
-let BODY=null;
-function body(a){/* 클래식 기타 몸통의 울림(110Hz·230Hz 부근이 살짝 커짐)을 흉내 내는 공용 필터 */
+let BODY=null,BODY_IR=null;
+function bodyIR(a){/* 클래식 기타 몸통의 짧은 잔향(0.25초)을 흉내 내는 인공 임펄스 응답(Impulse Response) 버퍼를 만든다.
+ · 실제 방 녹음 대신, 어두운 잡음이 스르르 스며들었다가 빠르게 잦아드는 모양을 계산으로 만든다.
+ · 이 버퍼를 ConvolverNode(되돌림 계산기)에 넣어 마른 소리(dry)와 섞으면 기타 통 안에서 울리는 은은한 공기감이 생긴다.
+ · 한 번 만들면 sampleRate가 바뀌기 전까지 BODY_IR에 캐시해 모든 음이 함께 쓴다. */
+ if(BODY_IR&&BODY_IR.sr===a.sampleRate)return BODY_IR.b;
+ const sr=a.sampleRate||44100,len=Math.max(1,Math.floor(sr*.25)),b=a.createBuffer(2,len,sr),ch=b.numberOfChannels||2;
+ for(let c=0;c<Math.min(2,ch);c++){
+  const d=b.getChannelData(c);let y=0,energy=0;
+  for(let i=0;i<len;i++){
+   const t=i/len,env=Math.pow(1-t,2.2)*Math.exp(-3.2*t);/* 앞이 가장 크고 뒤로 갈수록 빠르게 잦아드는 포락선 */
+   y=y*.72+(Math.random()*2-1)*.28;/* 한 번 거른 잡음 = 어두운(따뜻한) 잔향 */
+   d[i]=y*env;
+   energy+=d[i]*d[i];
+  }
+  const sc=(energy>0?1/Math.sqrt(energy):0)*(c?.95:1);/* 임펄스 전체 에너지를 1로 맞추고(왼쪽=1), 오른쪽 채널은 5% 작게 해 아주 약한 좌우 폭을 만든다 */
+  for(let i=0;i<len;i++)d[i]*=sc;
+ }
+ BODY_IR={sr,b};return b;
+}
+function body(a){/* 클래식 기타 몸통의 울림을 흉내 내는 공용 필터 + 은은한 몸통 잔향(클래식 기타 전용)
+ · 98Hz(헬름홀츠 공명: 몸통 안의 공기) +3.5dB, 195Hz(앞판이 울리는 소리) +3dB,
+   480Hz(뭉근한 중역 박스감) -2dB, 3000Hz 위는 부드럽게 깎는 저역 통과 필터.
+ · 필터를 지난 소리를 마른 소리(dry 87%)와 0.25초 몸통 잔향(wet 13%)으로 나란히 보내 합친다.
+ · ConvolverNode를 못 쓰는 환경(모의 AudioContext·구형 브라우저)에서는 잔향 없이 필터만 출력에 잇는 안전한 길로 간다. */
  if(BODY&&BODY.a===a)return BODY.i;
- const p1=a.createBiquadFilter(),p2=a.createBiquadFilter(),lp=a.createBiquadFilter();
- p1.type='peaking';p1.frequency.value=110;p1.gain.value=4;p1.Q.value=1.2;
- p2.type='peaking';p2.frequency.value=230;p2.gain.value=3;p2.Q.value=1.2;
- lp.type='lowpass';lp.frequency.value=4200;/* 나일론 줄은 아주 높은 소리가 적음 */
- p1.connect(p2);p2.connect(lp);lp.connect(a.destination);BODY={a,i:p1};return p1}
+ const p1=a.createBiquadFilter(),p2=a.createBiquadFilter(),p3=a.createBiquadFilter(),lp=a.createBiquadFilter();
+ p1.type='peaking';p1.frequency.value=98;p1.gain.value=3.5;p1.Q.value=1.4;/* 헬름홀츠 공명(몸통 안 공기) */
+ p2.type='peaking';p2.frequency.value=195;p2.gain.value=3;p2.Q.value=1.2;/* 앞판(톱)의 낮은 공명 */
+ p3.type='peaking';p3.frequency.value=480;p3.gain.value=-2;p3.Q.value=1;/* 울리는 듯한 중역(박스감)을 살짝 덜어 낸다 */
+ lp.type='lowpass';lp.frequency.value=3000;lp.Q.value=.7;/* 나일론 줄은 아주 높은 소리가 적음 */
+ p1.connect(p2);p2.connect(p3);p3.connect(lp);
+ let mix=null;
+ try{
+  if(typeof a.createConvolver==='function'&&typeof a.createGain==='function'&&typeof a.createBuffer==='function'){
+   const dry=a.createGain(),wet=a.createGain(),cv=a.createConvolver();
+   cv.buffer=bodyIR(a);cv.normalize=false;/* 임펄스 에너지를 1로 맞춰 두었으니 브라우저의 자동 보정은 끈다 */
+   dry.gain.value=.87;wet.gain.value=.13;/* 마른 소리 87% + 몸통 잔향 13% = 은은한 방울 느낌 */
+   mix={dry,cv,wet};
+  }
+ }catch(e){mix=null}/* 잔향 장치를 만들지 못하면 필터만 쓰는 아래 경로로 */
+ if(mix){
+  try{
+   lp.connect(mix.dry);mix.dry.connect(a.destination);
+   lp.connect(mix.cv);mix.cv.connect(mix.wet);mix.wet.connect(a.destination);
+  }catch(e){try{lp.connect(a.destination)}catch(_){}}/* 연결 도중 실패하면 필터를 곧바로 출력에 붙이는 안전 경로로 */
+ }else lp.connect(a.destination);
+ BODY={a,i:p1};return p1;
+}
 function pluckAt(m,at,len,vol,tb){/* at초에 음 m을 len초 동안 연주. tb: 'c' 클래식 / 'g' 스틸 */
  tb=tb==='g'?'g':'c';
  const a=ctx(),sc=a.createBufferSource(),g=a.createGain(),lp=a.createBiquadFilter();len=Math.max(.12,len);
- sc.buffer=pluck(m,tb);lp.type='lowpass';lp.frequency.value=Math.min(tb==='c'?3600:6500,440*Math.pow(2,(m-69)/12)*(tb==='c'?8:14));/* 높은 음일수록 밝게 */
- g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.004);/* 튕기는 순간의 딱 소리를 줄이는 아주 짧은 시작 */
+ const f=440*Math.pow(2,(m-69)/12);sc.buffer=pluck(m,tb);lp.type='lowpass';
+ if(tb==='c'){/* 클래식(나일론) 기타만: 컷오프가 시간에 따라 움직이는 동적 저역 필터
+   · 튕기는 순간(at)에는 밝게(최대 2800Hz, 또는 음높이의 5.5배) 시작한다.
+   · 약 80ms 뒤(at+0.08)에는 훨씬 어두운 지속음(최대 1350Hz, 또는 음높이의 2.1배)으로 부드럽게 내려간다.
+   → 피아노·하프시코드처럼 높은 음이 끝까지 쨍하게 남지 않고, 손가락으로 뜯은 나일론 줄의 따뜻한 소리가 된다. */
+  const hi=Math.min(2800,Math.max(500,f*5.5)),lo=Math.min(1350,Math.max(320,f*2.1));/* 공격 순간의 밝기 / 지속 구간의 어두운 컷오프 */
+  lp.frequency.setValueAtTime(hi,at);
+  lp.frequency.exponentialRampToValueAtTime(lo,at+.08);
+ }else lp.frequency.value=Math.min(6500,f*14);/* 스틸 기타는 예전 그대로: 높은 음일수록 밝게(정적 컷오프) */
+ g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+(tb==='c'?.008:.004));/* 튕기는 순간의 딱 소리를 줄이는 아주 짧은 시작(클래식은 손가락 뜯김처럼 8ms로 조금 더 부드럽게) */
  g.gain.setValueAtTime(vol,at+len*.9);g.gain.exponentialRampToValueAtTime(.001,at+len*.9+.35);/* 음 길이가 끝나면 손으로 줄을 막듯이 짧게 줄임 */
  sc.connect(lp);lp.connect(g);g.connect(tb==='c'?body(a):a.destination);sc.start(at);sc.stop(at+len*.9+.4);live.push(sc)}
 const VQ={'':[0,7,12,16,19],m:[0,7,12,15,19],'7':[0,7,10,16,19],maj7:[0,7,11,16,19],m7:[0,7,10,15,19],sus4:[0,7,12,17,19],sus2:[0,7,12,14,19],dim:[0,6,12,15,18],aug:[0,8,12,16,20],'6':[0,7,9,16,19]};/* 코드 종류별 5음 보이싱(근음에서 떨어진 반음 수): 근음·5도·옥타브·3도·5도 순으로 기타처럼 쌓음 */
