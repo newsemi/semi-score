@@ -166,6 +166,9 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
 /* v13: 음 길이 모드(#micDurMode)와 경계 시간 안내(#micDurHint) — 좁은 아이폰 화면에서도 한 줄을 통째로 써서 줄바꿈이 깔끔하게 */
 #micp label select#micDurMode{min-height:32px!important}
 #micDurHint{flex:1 1 100%;min-width:0;font-size:11.5px;line-height:1.35;color:var(--mut);font-variant-numeric:tabular-nums}
+/* v14: 원거리 감도 선택(#micSens)과 안내(#micSensHint) — 높게(멀리서)를 골랐을 때만 50~100cm 안내가 한 줄로 보인다 */
+#micp label select#micSens{min-height:32px!important}
+#micSensHint{flex:1 1 100%;min-width:0;font-size:11.5px;line-height:1.35;color:var(--mut)}
 #tuner{position:fixed;top:0;left:0;right:0;bottom:0;z-index:55;background:rgba(8,12,18,.55);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
 #tuner .card{background:var(--card);color:var(--fg);border:1px solid var(--ln);border-radius:14px;padding:16px;width:100%;max-width:460px;max-height:100%;overflow:auto;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #tuner h3{margin:0 0 8px;font-size:17px}
@@ -239,7 +242,9 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
  <label class="hint">기록 <select id="micMode" aria-label="마이크로 들은 음을 어느 옥타브로 기록할지"><option value="g" selected>기타(한 옥타브 위)</option><option value="v">목소리·피아노 그대로</option></select><!-- v10: 기본값을 기타(g, +12)로. 목소리·피아노 그대로(v) 선택지는 그대로 유지 --></label>
  <label class="hint"><input type="checkbox" id="micScale" checked> 조표 음계에 맞춤</label>
  <label class="hint">길이 <select id="micDurMode" aria-label="마이크로 넣는 음의 길이: 4분 고정 또는 자동(8·4·2분)"><option value="fixed" selected>4분 고정</option><option value="auto">자동 (8·4·2분)</option></select><!-- v13: 기본은 기존 v12와 같은 4분 고정, 자동을 고르면 직전 음과의 간격(IOI)으로 8·4·2분을 정한다 --></label>
+ <label class="hint">감도 <select id="micSens" aria-label="마이크 감도: 보통은 가까이(기존과 동일), 높게는 멀리서(50~100cm)"><option value="normal" selected>보통</option><option value="high">높게(멀리서)</option></select><!-- v14: 기본은 보통(v13과 완전히 동일: gain 1.0·문턱 그대로). 높게(멀리서)는 GainNode 2.5배(약 +8dB) 증폭 + 음표 입력 문턱 완화로 50~100cm 원거리 수음 --></label>
  <span id="micDurHint" class="hint" aria-live="polite"></span>
+ <span id="micSensHint" class="hint" aria-live="polite" hidden>50~100cm · 조용한 방 권장</span>
 </div>
 <div class="row" id="durs"><span class="hint">다음 음 길이</span><button data-d="16">온</button><button data-d="12">점2분</button><button data-d="8">2분</button><button data-d="6">점4분</button><button data-d="4">4분</button><button data-d="3">점8분</button><button data-d="2">8분</button><button data-d="1">16분</button><button id="rst">쉼표</button></div>
 </div>
@@ -3248,6 +3253,8 @@ function createMicTracker(o){
    return midi;
   },
   reset(){armed=true;cand=null;candN=0;candAttack=false;lastAdd=-1e9;lastMidi=null;silentAt=null;prevRms=0;peakRms=0;octaveLock=false},
+  /* setMinRms(v) (v14): 감도(보통 .009 / 높게 .007)를 켠 채로 바꿀 때 추적기 문턱을 즉시 바꾼다 */
+  setMinRms(v){if(v>0)C.minRms=v},
   state(){return{armed,lastMidi,lastAdd}}
  };
 }
@@ -3261,10 +3268,59 @@ function micErrMsg(e){
  if(n==='OverconstrainedError')return '이 마이크의 설정을 지원하지 않습니다.';
  return '마이크를 켜지 못했습니다'+(e&&e.message?' ('+e.message+')':'')+' · HTTPS 주소인지 확인해 주세요.';
 }
+/* ---------- v14: 마이크 원거리 감도 설정 (#micSens) — 보통 / 높게(멀리서 50~100cm) ----------
+   [왜 필요한가 — 2026-12-22 세미님 실제 클래식 기타 테스트]
+     · 세미님이 v13을 기타로 쳐 보고 "소리를 쫌더 멀리서 수음할수는없어?" "오십에서 백이면 딱좋을것같다 · 내 주변은 대체로 조용"이라고 했다.
+       악보를 보며 치면 폰(마이크)은 손 닿는 가까이(20~30cm)에 두게 되는데, 기타는 몸통에서 소리가 나고
+       폰까지의 거리가 멀어질수록 작게 들어온다. 50~100cm 거리의 여린 소리를 놓치지 않게 하는 것이 이 옵션의 목표다.
+   [GainNode 증폭의 원리]
+     · Web Audio에서 소리의 크기(파형의 진폭·RMS)는 곱셈으로 키우거나 줄인다. GainNode는
+       '들어오는 파형 × gain'을 내보내는 노드로, 체인을 `src → GainNode → analyser`로 바꾸면
+       analyser(= detectPitch가 읽는 버퍼)에 들어오는 파형 자체가 gain배가 된다.
+       주파수(음높이)는 그대로이므로 피치 검출 결과는 변하지 않고, 소리 크기 문턱(rmsMin·minRms)만 더 쉽게 넘는다.
+     · gain = 2.5는 데시벨로 20·log10(2.5) ≈ +7.96dB(약 +8dB)이다.
+       소리는 거리가 두 배가 되면 약 −6dB(진폭은 약 절반)로 작아진다(자유 공간의 역제곱 법칙; 실내에서는
+       벽·바닥 반사음 덕분에 조금 덜 줄어든다). 즉 30cm에서 받던 크기를 100cm에서는 이론상 약 −10.5dB 작게 받는다.
+       +8dB 증폭은 그 차이의 대부분을 메워, 100cm에서 친 기타를 대략 35~40cm에서 받은 것과 비슷한 크기로 만들어 준다.
+       그래서 50~100cm 거리에서 효과가 있다.
+     · 다만 증폭은 소리만 키우는 것이 아니라 방의 바닥 잡음·숨소리·옷 스침도 함께 키운다.
+       그래서 선명도(minClarity .65)와 ±12 옥타브 꼬리 차단(v13)은 그대로 두어 잡음이 헛음으로 찍히지 않게 막고,
+       UI에도 '50~100cm · 조용한 방 권장' 안내를 붙였다.
+   [왜 autoGainControl: false를 유지하는가]
+     · getUserMedia의 autoGainControl(AGC)은 iOS 브라우저에서 '말소리'를 기준으로 조절된다.
+       조용하면 전체를 빠르게 올리고 큰 소리가 나면 바로 눌러(펌핑) 버리는데, 기타처럼 여운이 길게 남는
+       소리에서는 여운이 붙었다 줄었다 하며 파형이 일그러지고, 음높이 추적에 필요한 안정된 파형이 흔들릴 수 있다.
+       게다가 사용자가 고른 '보통/높게'와 무관하게 기기·브라우저가 임의로 게인을 바꿔 결과가 들쭉날쭉해진다.
+       그래서 AGC는 끈 채(고정 원신호)로 두고, 사용자가 고른 정해진 숫자(gain 1.0 또는 2.5)만
+       우리가 직접 GainNode로 적용해 예측 가능하게 만든다.
+   [보통(normal) vs 높게(high) — 문턱 차이]
+     · 보통(normal, 기본값): v13과 완전히 동일하다. gain 1.0(증폭 없음) ·
+       음표 입력 detectPitch rmsMin 0.008 · 추적기 minRms 0.009 · 튜너 rmsMin 0.006.
+     · 높게(high): gain 2.5(약 +8dB) ·
+       음표 입력 detectPitch rmsMin 0.006 (증폭 뒤에도 남는 아주 여린 소리까지 검출) ·
+       추적기 minRms 0.007 (증폭된 잡음 바닥이 약간 올라가므로 너무 낮추면 안 되고, 놓치지도 않을 만큼만 완화) ·
+       튜너 rmsMin 0.006 유지(튜너는 이미 가장 낮은 하한이고, 증폭 덕분에 바늘이 더 편하게 반응한다).
+     · 두 모드 모두 minClarity 0.65와 ±12 양방향 octaveLock(v13)은 그대로다.
+   [값을 바꾸는 방법]
+     · micSensConfig(mode)가 한곳에서 gain·rmsMin·minRms·tunerRmsMin을 돌려준다.
+       Mic.start의 폴링 루프와 추적기는 이 설정을 읽으므로, 마이크를 켠 채로 #micSens를 바꿔도
+       Mic.applySens()가 GainNode.gain.value를 즉시 바꿔 마이크를 껐다 켜지 않고도 반영된다.
+     · #micMode·#micDurMode처럼 localStorage에는 저장하지 않는다(기존 패턴과 동일, 새로 켤 때는 보통). */
+const MIC_SENS={
+ normal:{key:'normal',gain:1,rmsMin:0.008,minRms:0.009,tunerRmsMin:0.006},
+ high:{key:'high',gain:2.5,rmsMin:0.006,minRms:0.007,tunerRmsMin:0.006}
+};
+/* micSensMode(): 지금 선택된 감도 'normal' | 'high'. 컨트롤이 없으면 보통(v13과 동일). */
+function micSensMode(){const s=$('#micSens');return s&&s.value==='high'?'high':'normal'}
+/* micSensConfig(mode): 감도별 설정 {key,gain,rmsMin,minRms,tunerRmsMin}. 모르는 값은 보통으로 폴백. */
+function micSensConfig(mode){
+ const m=mode!=null?mode:micSensMode();
+ return MIC_SENS[m==='high'?'high':'normal'];
+}
 /* Mic: 튜너와 마이크 입력이 함께 쓰는 하나의 마이크 캡처 장치.
    mode는 'tuner' | 'note' | null. start()는 가능하면 await하지 말고 콜백(onFrame,onStatus)으로 알린다. */
 const Mic={
- ctx:null,stream:null,src:null,analyser:null,buf:null,timer:null,mode:null,onFrame:null,
+ ctx:null,stream:null,src:null,analyser:null,gain:null,buf:null,timer:null,mode:null,onFrame:null,
  ensureCtx(){/* 사용자 탭 직후에 동기적으로 불러 AudioContext를 깨워 둔다(iOS Safari 정책) */
   const A=window.AudioContext||window.webkitAudioContext;
   if(!A)return null;
@@ -3293,7 +3349,24 @@ const Mic={
    this.analyser=ctx.createAnalyser();
    this.analyser.fftSize=4096;/* 48kHz에서 약 85ms: 낮은 E2(82Hz)도 한 주기(12ms)가 여러 번 들어온다 */
    this.analyser.smoothingTimeConstant=0;
-   this.src.connect(this.analyser);
+   /* v14: 원거리 감도 — Web Audio 체인을 src → GainNode(gain) → analyser로 바꾼다.
+      · gain은 micSensConfig().gain: 보통 1.0(v13과 동일) · 높게 2.5(약 +8dB 증폭).
+      · GainNode가 없는 아주 오래된 브라우저(또는 createGain이 예외를 던지는 환경)에서는
+        gain 없이 src → analyser로 바로 연결해 예외 없이 보통 감도와 똑같이 동작하게 폴백한다.
+      · this.gain에 노드를 남겨 두어, 켠 채로 감도를 바꿀 때 Mic.applySens()가 gain.value만 즉시 바꾼다. */
+   this.gain=null;
+   let sensChained=false;
+   if(typeof ctx.createGain==='function'){
+    try{
+     const g=ctx.createGain();
+     if(g&&g.gain&&typeof g.connect==='function'){
+      g.gain.value=micSensConfig().gain;/* 시작 시점의 감도(보통 1.0 · 높게 2.5) */
+      this.src.connect(g);g.connect(this.analyser);
+      this.gain=g;sensChained=true;
+     }
+    }catch(e){this.gain=null;sensChained=false}
+   }
+   if(!sensChained)this.src.connect(this.analyser);/* 폴백: GainNode 없이 원신호 그대로(v13과 동일) */
    this.buf=new Float32Array(this.analyser.fftSize);
    onStatus&&onStatus('마이크 준비 완료 · 소리를 들려주세요','ok');
    /* v10: 튜너는 기타 줄의 잔향(여운)을 더 오래 잡으려고 소리 크기 하한을 절반(0.006)으로 낮춘다.
@@ -3315,7 +3388,10 @@ const Mic={
       const b=new Uint8Array(this.analyser.fftSize);this.analyser.getByteTimeDomainData(b);
       for(let i=0;i<b.length;i++)this.buf[i]=(b[i]-128)/128;
      }
-     const p=detectPitch(this.buf,ctx.sampleRate,{minFreq:60,maxFreq:1200,rmsMin,threshold:.18});
+     /* v14: 폴링할 때마다 지금 선택된 감도를 읽는다 — 켠 채로 #micSens를 바꿔도 다음 프레임부터 바로 반영.
+        보통은 v13의 rmsMin(튜너 .006 · 음표 .008) 그대로, 높게는 설정값(튜너 .006 유지 · 음표 .006)을 쓴다. */
+     const effRmsMin=micSensMode()==='high'?(mode==='tuner'?micSensConfig().tunerRmsMin:micSensConfig().rmsMin):rmsMin;
+     const p=detectPitch(this.buf,ctx.sampleRate,{minFreq:60,maxFreq:1200,rmsMin:effRmsMin,threshold:.18});
      const now=performance.now();
      if(this.onFrame)this.onFrame(p,now);
     }catch(e){}
@@ -3326,11 +3402,17 @@ const Mic={
    return false;
   }
  },
+ /* applySens() (v14): 마이크를 켠 채 #micSens를 바꿨을 때 GainNode.gain.value만 즉시 새 gain으로 바꾼다.
+    마이크를 껐다 켜지 않아도(새 getUserMedia 없이) 바로 반영된다. gain 노드가 없으면 아무 일도 하지 않는다. */
+ applySens(){
+  if(this.gain&&this.gain.gain){try{this.gain.gain.value=micSensConfig().gain}catch(e){}}
+ },
  stop(){
   if(this.timer){clearInterval(this.timer);this.timer=null}
   if(this.src){try{this.src.disconnect()}catch(e){}this.src=null}
+  if(this.gain){try{this.gain.disconnect()}catch(e){}this.gain=null}/* v14: 감도 GainNode 연결 해제 */
   if(this.stream){try{this.stream.getTracks().forEach(t=>t.stop())}catch(e){}this.stream=null}
-  this.analyser=null;this.buf=null;this.mode=null;this.onFrame=null;
+  this.analyser=null;this.gain=null;this.buf=null;this.mode=null;this.onFrame=null;
  }
 };
 
@@ -3399,11 +3481,18 @@ function micDurSync(){
  const h=$('#micDurHint');if(!h)return;
  h.textContent=micDurHintText(S.bpm,micDurMode());
 }
+/* micSensSync() (v14): 감도 선택에 맞춰 '50~100cm · 조용한 방 권장' 안내(#micSensHint)를 보이거나 숨기고,
+   켜져 있는 마이크의 GainNode.gain.value도 즉시 새 감도로 맞춘다. */
+function micSensSync(){
+ const h=$('#micSensHint');if(h)h.hidden=micSensMode()!=='high';
+ Mic.applySens();
+}
 function micSetUI(){
  const b=$('#mic'),p=$('#micp');if(!b||!p)return;
  b.classList.toggle('on',micOn);b.setAttribute('aria-pressed',micOn?'true':'false');
  p.hidden=!micOn;
  micDurSync();/* v13: 빠르기(S.bpm)·길이 모드에 맞는 경계 시간 안내를 패널과 함께 갱신 */
+ micSensSync();/* v14: 감도 안내 표시와 GainNode 게인을 패널과 함께 동기화 */
 }
 /* micToWritten(soundingMidi): 마이크가 들은 '실제 울림' MIDI를 악보에 적을 음높이로 바꾼다.
    · #micMode='g'(기타, v10부터 기본값): 기타 악보는 실제 울림보다 한 옥타브 위에 적으므로 +12.
@@ -3477,7 +3566,7 @@ function micOff(){
 $('#mic').onclick=()=>{
  if(micOn){micOff();msg('마이크 입력을 껐습니다');return}
  if(tunerOpenState)tunerClose();
- micOn=true;micTracker=createMicTracker();micLastNote=null;micSetUI();
+ micOn=true;micTracker=createMicTracker({minRms:micSensConfig().minRms});micLastNote=null;micSetUI();/* v14: 선택된 감도(보통 .009 / 높게 .007)의 문턱으로 추적기 시작 */
  $('#micLive').textContent='마이크를 켜는 중…';
  Mic.start('note',(p,now)=>{
   if(!micOn)return;
@@ -3494,6 +3583,13 @@ $('#mic').onclick=()=>{
 };
 /* v13: 길이 모드 선택을 바꾸면 안내 문장을 갱신한다. (자동을 고르면 바로 아래 안내에 8/4/2분 경계 시간이 보인다) */
 if($('#micDurMode'))$('#micDurMode').addEventListener('change',()=>{micDurSync();if(micOn)msg(micDurMode()==='auto'?'음 길이 자동 — 짧게 8분 · 보통 4분 · 길게 2분':'음 길이 4분 고정')});
+/* v14: 감도 선택을 바꾸면 micSensSync()가 GainNode.gain.value(실시간)와 안내 문구를 즉시 바꾸고,
+   켜져 있는 추적기의 minRms 문턱도 바로 맞춘다(마이크를 껐다 켜지 않음). */
+if($('#micSens'))$('#micSens').addEventListener('change',()=>{
+ micSensSync();
+ if(micTracker&&micTracker.setMinRms)micTracker.setMinRms(micSensConfig().minRms);
+ if(micOn)msg(micSensMode()==='high'?'감도 높게(멀리서) — 50~100cm · 조용한 방 권장':'감도 보통');
+});
 
 /* ---------- 7) 기타 튜너 (#tunerBtn → #tuner) ---------- */
 const TUNER_STRINGS=[40,45,50,55,59,64];/* 표준 튜닝 6번 E2 · 5번 A2 · 4번 D3 · 3번 G3 · 2번 B3 · 1번 E4 */
