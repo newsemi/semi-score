@@ -163,6 +163,9 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
 #micp label{font-size:12px;gap:4px}
 #micp label input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--acc)}
 #micLive{flex:1 1 180px;min-width:0;font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
+/* v13: 음 길이 모드(#micDurMode)와 경계 시간 안내(#micDurHint) — 좁은 아이폰 화면에서도 한 줄을 통째로 써서 줄바꿈이 깔끔하게 */
+#micp label select#micDurMode{min-height:32px!important}
+#micDurHint{flex:1 1 100%;min-width:0;font-size:11.5px;line-height:1.35;color:var(--mut);font-variant-numeric:tabular-nums}
 #tuner{position:fixed;top:0;left:0;right:0;bottom:0;z-index:55;background:rgba(8,12,18,.55);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
 #tuner .card{background:var(--card);color:var(--fg);border:1px solid var(--ln);border-radius:14px;padding:16px;width:100%;max-width:460px;max-height:100%;overflow:auto;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #tuner h3{margin:0 0 8px;font-size:17px}
@@ -229,12 +232,14 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
 
 <!-- 🎵 음표 탭: 빠른 토글 줄(오선 입력·건반·TAB·시간 입력) + 음 길이 줄 -->
 <div class="tabpane" data-pane="notes">
-<div class="row qrow"><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button><button id="kbTog" aria-pressed="false" aria-controls="kb" title="건반 펼치기/접기">🎹 건반</button><button id="tab" title="기타 TAB 악보 표시">🎸 TAB</button><button id="tmi" title="건반을 누른 시간만큼 음 길이 정하기">⏱ 시간 입력</button><button id="mic" aria-pressed="false" title="마이크로 기타·목소리 음높이를 받아 4분음표로 차례로 넣습니다">🎤 마이크 입력</button><button id="tunerBtn" title="기타 튜너: 마이크로 줄의 음높이를 재어 cents(음정 편차)까지 보여 줍니다">🎸 튜너</button></div>
+<div class="row qrow"><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button><button id="kbTog" aria-pressed="false" aria-controls="kb" title="건반 펼치기/접기">🎹 건반</button><button id="tab" title="기타 TAB 악보 표시">🎸 TAB</button><button id="tmi" title="건반을 누른 시간만큼 음 길이 정하기">⏱ 시간 입력</button><button id="mic" aria-pressed="false" title="마이크로 기타·목소리 음높이를 받아 음표로 차례로 넣습니다 (길이: 4분 고정 또는 8·4·2분 자동)">🎤 마이크 입력</button><button id="tunerBtn" title="기타 튜너: 마이크로 줄의 음높이를 재어 cents(음정 편차)까지 보여 줍니다">🎸 튜너</button></div>
 <!-- 🎤 마이크 입력 상태 줄: #mic(🎤 마이크 입력)을 켰을 때만 보인다 -->
 <div class="row" id="micp" hidden>
  <span id="micLive" aria-live="polite">마이크를 켜는 중…</span>
  <label class="hint">기록 <select id="micMode" aria-label="마이크로 들은 음을 어느 옥타브로 기록할지"><option value="g" selected>기타(한 옥타브 위)</option><option value="v">목소리·피아노 그대로</option></select><!-- v10: 기본값을 기타(g, +12)로. 목소리·피아노 그대로(v) 선택지는 그대로 유지 --></label>
  <label class="hint"><input type="checkbox" id="micScale" checked> 조표 음계에 맞춤</label>
+ <label class="hint">길이 <select id="micDurMode" aria-label="마이크로 넣는 음의 길이: 4분 고정 또는 자동(8·4·2분)"><option value="fixed" selected>4분 고정</option><option value="auto">자동 (8·4·2분)</option></select><!-- v13: 기본은 기존 v12와 같은 4분 고정, 자동을 고르면 직전 음과의 간격(IOI)으로 8·4·2분을 정한다 --></label>
+ <span id="micDurHint" class="hint" aria-live="polite"></span>
 </div>
 <div class="row" id="durs"><span class="hint">다음 음 길이</span><button data-d="16">온</button><button data-d="12">점2분</button><button data-d="8">2분</button><button data-d="6">점4분</button><button data-d="4">4분</button><button data-d="3">점8분</button><button data-d="2">8분</button><button data-d="1">16분</button><button id="rst">쉼표</button></div>
 </div>
@@ -826,7 +831,7 @@ $('#chord').oninput=e=>{if(S.notes[sel]){snap('chord'+sel);S.notes[sel].c=e.targ
 $('#lyr').oninput=e=>{const n=S.notes[sel];if(n){snap('lyr'+sel+':'+cv);sl(n,cv,e.target.value);render();save()}};
 $('#lyr').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sel=Math.min(sel+1,S.notes.length-1);all();$('#lyr').focus()}};
 $('#ttl').oninput=e=>{snap('ttl');S.title=e.target.value;if(S.mode==='chord')renderChordSheet();save()};/* v7: 코드 시트 모드에서는 제목이 시트 머리말에 그려지므로 바로 다시 그림 */
-$('#bpm').oninput=e=>{snap('bpm');S.bpm=Math.min(200,Math.max(40,+e.target.value||90));if(S.mode==='chord')renderChordSheet();save()};/* v7: 코드 시트 머리말의 빠르기 갱신 */
+$('#bpm').oninput=e=>{snap('bpm');S.bpm=Math.min(200,Math.max(40,+e.target.value||90));if(micOn)micDurSync();if(S.mode==='chord')renderChordSheet();save()};/* v13: 마이크 패널이 열려 있으면 BPM 기준 길이 경계 안내도 갱신 *//* v7: 코드 시트 머리말의 빠르기 갱신 */
 $('#ts').onchange=e=>{snap();S.ts=e.target.value;all()};
 /* ===== 이음줄·붙임줄: 음표 n.sl개 뒤의 음표까지 곡선으로 잇는다. 같은 음끼리면 붙임줄(재생 때도 소리가 이어짐) ===== */
 function slurSvg(ends,kw,W){const N=S.notes,c='currentColor';let s='';
@@ -3104,11 +3109,11 @@ function detectPitch(buf,sr,opts){
       거치지 않고 그대로 G4(한 옥타브 위)로 돌려준다. 반대로 진짜 높은 음 E5의 cm[τ]도 0.016~0.04라
       시간영역 cmnd 값만으로는 두 경우를 깔끔히 가를 수 없다. 다만 기음이 2배음의 -22dB나 되는 경우는
       실제 기타에서 드물고, 설령 첫 골짜기가 한 옥타브 위로 잡혀도 직전에 넣은 음이 같은 줄의 G3라면
-      아래 createMicTracker의 octaveLock(+12반음 차단)이 중복 입력을 막는다.
+      아래 createMicTracker의 octaveLock(±12반음 차단, v13부터 양방향)이 중복 입력을 막는다.
       (합성 검증: G3 기음 0.25·2배음 1.0(2배음 4배, cm[τ]=0.131)은 여전히 G3로 바로잡힌다.
        고음 E4·G4·B4·E5는 잡음·배음 조합 72개씩 스캔에서 하향 옥타브 오류 0건.)
     [역할 분담] 낮은 음(G3 등)이 잔향 속에서 2배음 꼬리로 올라가는 문제는 detectPitch가 아니라
-    createMicTracker의 octaveLock(+12반음·octaveTailMs 1200ms·어택 판정)이 2차로 막아 주고 있다.
+    createMicTracker의 octaveLock(±12반음·octaveTailMs 1200ms·어택 판정)이 2차로 막아 주고 있다.
     그래서 여기 ③-b는 '③이 2배음 주기를 먼저 집은 진짜 옥타브 위 오류'만 바로잡도록 좁히고,
     높은 음의 하향 옥타브 오류는 아예 만들지 않는다.
     (깨끗한 음 등으로 τ가 이미 진짜 주기일 때는 cm[τ]가 매우 작아서 이 조건에 걸리지 않는다.
@@ -3172,51 +3177,77 @@ function snapMidiToScale(m,key){
        또렷한 소리는 받는다).
      · 같은 음 재입력은 '무음 재무장'을 거쳐야 한다(기본 유지): armed=false일 때 뚜렷한 새 어택만으로 같은 음을
        다시 받는 규칙은 여운 중 손가락 흔들림이 중복 입력이 될 위험이 있어 검토만 하고 넣지 않았다.
-     · 2배음 꼬리 무시(v10): 직전에 넣은 음의 정확히 한 옥타브 위(midi === lastMidi+12)가
-       octaveTailMs(1200ms) 안에, '뚜렷한 새 어택' 없이 들어오면 기타 줄의 2배음이 순간적으로 세져
-       잘못 잡힌 꼬리로 보고 버린다(피치 검출의 옥타브 보정을 통과한 잔여 오류를 여기서 한 번 더 막는다).
+     · 옥타브 꼬리/공명 무시(v10 +12반음 위 → v13 ±12반음 양방향): 직전에 넣은 음에서 정확히 한 옥타브
+       떨어진 음(|midi − lastMidi| === 12, 즉 +12 또는 −12)이 octaveTailMs(1200ms) 안에, '뚜렷한 새 어택'
+       없이 들어오면 기타 줄의 2배음(+12)이거나 아래 현의 공명(−12)이 섞여 잘못 잡힌 꼬리로 보고 버린다
+       (피치 검출의 옥타브 보정을 통과한 잔여 오류를 여기서 한 번 더 막는다).
+       [v13 — 2026-12-22 세미님 실제 기타 테스트: "높은 미를 튕기면 낮은 미도 같이 입력됨"]
+         · 원인: 1번 줄 높은 미(E4, 329.63Hz)를 튕기면 6번 줄 E2(82.41Hz)·4번 줄 E3(164.81Hz) 개방현이
+           약하게 공명한다. 어택이 끝나고 소리가 잦아드는 구간에서는 이 공명의 비중이 상대적으로 커져,
+           detectPitch의 ③-b(2τ 보정)가 '기음 + 아래 옥타브 성분'을 한 덩어리 긴 주기로 보고 한 옥타브
+           아래(E3 = −12반음)로 판정하는 프레임이 생긴다. v12까지는 tracker가 +12(2배음 위)만 꼬리로
+           막고 −12는 그냥 새 음으로 받아, 높은 미를 넣은 직후 낮은 미가 한 음 더 찍혔다.
+         · 해결: 옥타브 차이를 부호 없는 거리(Math.abs(midi − lastMidi) === C.octaveSemitones)로 보고,
+           위(+12)든 아래(−12)든 어택 없이 잔향 구간(1200ms) 안이거나 이미 octaveLock인 상태에서 들어오면
+           꼬리로 버린다. 다만 '꼬리'라면 소리가 줄어드는 중이어야 하므로, 직전 음을 넣은 뒤 그 음에서
+           관측한 최대 rms(peakRms)보다 현재 rms가 tailDecay(0.95)배 아래로 감쇠 중일 때만 꼬리로 본다.
+           — 이유: v12의 UI 회귀 테스트(E5를 일정한 진폭으로 E4로 바꾼 합성 전환)처럼 어택 없이도
+             진폭이 그대로인 채 한 옥타브 아래로 바뀌는 입력은 '감쇠하는 잔향'이 아니므로 새 음으로 받는다.
+             실제 기타에서는 새 줄을 튕기면 반드시 어택이 있고(rms가 확 커짐), 잔향·공명 꼬리는 감쇠한다.
+         · 트레이드오프: 직전 음과 한 옥타브 차이 나는 다음 음을 '아주 약하게 이어 튕기면'(rms가
+           attackMinRms 0.02·attackRatio 1.35배를 못 넘으면) 잔향으로 오해해 버릴 수 있다. 하지만 그런
+           경우는 1200ms 안에 소리가 커지지 않는 이어 치기뿐이고, 보통처럼 새로 튕겨 rms가 확 올라가면
+           (attack || candAttack) 옥타브 검사를 통과해 정상 입력된다. 무음이 rearmMs(100ms) 이상 이어져
+           재무장되면 잠금도 풀린다.
+         · 참고: 두 옥타브 아래(−24, 예: E4 뒤 E2)는 이 규칙의 범위 밖이라 여전히 막지 않는다.
+           진단용 합성 스캔에서는 E4 + E3 공명(−12)이 주된 원인이었고, E4 + E2 공명은 더 약한 비율
+           (약 30% 이상)에서만 E2(−24)로 내려갔다.
        · 어택 판정: 이번 프레임 rms가 attackMinRms(0.02) 이상이고, 직전 프레임 rms의 attackRatio(1.35)배 이상이거나
          무음으로 재무장된 뒤 첫 소리이면 '새로 튕긴 어택'으로 본다.
-       · 줄이 감쇠하는 동안에는 전체 rms가 계속 줄어들기 때문에, 잔향 속에서 2배음으로 넘어가는 프레임은
+       · 줄이 감쇠하는 동안에는 전체 rms가 계속 줄어들기 때문에, 잔향 속에서 옥타브로 넘어가는 프레임은
          rms가 튀지 않아 어택으로 보이지 않는다 → 무시된다.
-       · 반대로 한 옥타브 위의 줄을 힘주어 새로 튕기면 rms가 확 올라가 어택으로 인정되어 정상 입력된다.
+       · 반대로 한 옥타브 위·아래의 줄을 힘주어 새로 튕기면 rms가 확 올라가 어택으로 인정되어 정상 입력된다.
        · 한 번 꼬리로 버린 뒤에는 octaveLock=true로 잠가 두어, 잔향이 길게 남아(1200ms를 넘어) 같은 오류가
          계속돼도 다시 새 음으로 받지 않는다. 무음 재무장 또는 진짜 어택(새로 튕김)이 오면 풀린다. */
 function createMicTracker(o){
  /* v11 기본값 — 바로 위 주석의 이유 참고.
     · 바뀐 값(음표 입력만): changeFrames 3→2 · cooldownMs 300→200 · rearmMs 120→100 · minRms .015→.009 · minClarity .72→.65
-    · 2배음 방지용 옥타브 값들(octaveTailMs 1200 · octaveSemitones 12 · attackRatio 1.35 · attackMinRms .02)은 v10 그대로 유지한다. */
+    · 2배음 방지용 옥타브 값들(octaveTailMs 1200 · octaveSemitones 12 · attackRatio 1.35 · attackMinRms .02)은 v10 그대로 유지한다.
+    · v13: 값은 그대로 두고 차단 방향만 +12 한쪽에서 ±12 양방향(|midi-lastMidi|===octaveSemitones)으로 넓혔다. */
  const C=Object.assign({holdFrames:2,holdMs:80,changeFrames:2,cooldownMs:200,rearmMs:100,minRms:.009,minClarity:.65,
-   octaveTailMs:1200,octaveSemitones:12,attackRatio:1.35,attackMinRms:.02},o||{});
- let armed=true,cand=null,candN=0,candAt=0,candAttack=false,lastAdd=-1e9,lastMidi=null,silentAt=null,prevRms=0,octaveLock=false;
+   octaveTailMs:1200,octaveSemitones:12,attackRatio:1.35,attackMinRms:.02,tailDecay:.95},o||{});
+ let armed=true,cand=null,candN=0,candAt=0,candAttack=false,lastAdd=-1e9,lastMidi=null,silentAt=null,prevRms=0,peakRms=0,octaveLock=false;
  return{
   feed(p,now){
    const voiced=!!p&&p.freq>0&&(p.clarity==null||p.clarity>=C.minClarity)&&(p.rms==null||p.rms>=C.minRms)&&p.midi!=null;
    if(!voiced){
     cand=null;candN=0;candAttack=false;
     if(silentAt==null)silentAt=now;
-    if(now-silentAt>=C.rearmMs){armed=true;prevRms=0;octaveLock=false}/* 무음 재무장: 어택 기준 rms도 0에서 다시 시작하고 2배음 잠금도 푼다 */
+    if(now-silentAt>=C.rearmMs){armed=true;prevRms=0;peakRms=0;octaveLock=false}/* 무음 재무장: 어택 기준 rms도 0에서 다시 시작하고 2배음 잠금도 푼다 */
     return null;
    }
    silentAt=null;
    const midi=Math.round(p.midi);/* 살짝 흔들려도 안정되게 반올림 */
    /* 새 어택 판정은 '직전 프레임 rms'와 비교해야 하므로 prevRms를 갱신하기 전에 계산한다 */
    const attack=p.rms!=null&&p.rms>=C.attackMinRms&&(prevRms<=0||p.rms>=prevRms*C.attackRatio);
-   if(p.rms!=null)prevRms=p.rms;
+   if(p.rms!=null){prevRms=p.rms;if(p.rms>peakRms)peakRms=p.rms}/* peakRms: 직전 음을 넣은 뒤 이 음에서 본 최대 rms — 감쇠 판정 기준 */
    if(midi===cand){candN++;if(attack)candAttack=true}else{cand=midi;candN=1;candAt=now;candAttack=attack}
    const need=(!armed&&lastMidi!=null&&midi!==lastMidi)?Math.max(C.holdFrames,C.changeFrames):C.holdFrames;
    if(candN<need&&now-candAt<C.holdMs)return null;
    if(now-lastAdd<C.cooldownMs)return null;
    if(lastMidi!=null&&midi===lastMidi&&!armed)return null;/* 지속음(같은 음의 여운) → 중복 금지 */
-   /* 2배음 꼬리 차단: 직전 입력의 한 옥타브 위 + (잔향 구간 안이거나 이미 꼬리로 잠김) + 새 어택 없음 → 버린다 */
-   if(lastMidi!=null&&midi===lastMidi+C.octaveSemitones&&!attack&&!candAttack&&((now-lastAdd)<=C.octaveTailMs||octaveLock)){
+   /* 옥타브 꼬리 차단(v13 ±12 양방향): 직전 입력에서 위·아래 한 옥타브(|midi-lastMidi|===12) + (잔향 구간 안이거나 이미 꼬리로 잠김) + 새 어택 없음 + 감쇠 중 → 버린다.
+      v12의 midi===lastMidi+12 한쪽만 보던 것을 절댓값으로 넓혀, 높은 미를 튕긴 뒤 잦아드는 낮은 미 공명(−12)도 막는다.
+      감쇠 조건(p.rms < peakRms*tailDecay)은 잔향·공명 꼬리와 '일정한 크기로 바뀐 새 음'을 가르는 기준이다. */
+   const decaying=p.rms==null||p.rms<peakRms*C.tailDecay;
+   if(lastMidi!=null&&Math.abs(midi-lastMidi)===C.octaveSemitones&&!attack&&!candAttack&&decaying&&((now-lastAdd)<=C.octaveTailMs||octaveLock)){
     octaveLock=true;cand=null;candN=0;candAttack=false;/* 버린 꼬리의 프레임이 다음 확인에 섞이지 않게 후보를 비운다 */
     return null;
    }
-   armed=false;lastMidi=midi;lastAdd=now;cand=null;candN=0;candAttack=false;octaveLock=false;
+   armed=false;lastMidi=midi;lastAdd=now;cand=null;candN=0;candAttack=false;octaveLock=false;peakRms=p.rms||0;
    return midi;
   },
-  reset(){armed=true;cand=null;candN=0;candAttack=false;lastAdd=-1e9;lastMidi=null;silentAt=null;prevRms=0;octaveLock=false},
+  reset(){armed=true;cand=null;candN=0;candAttack=false;lastAdd=-1e9;lastMidi=null;silentAt=null;prevRms=0;peakRms=0;octaveLock=false},
   state(){return{armed,lastMidi,lastAdd}}
  };
 }
@@ -3305,10 +3336,74 @@ const Mic={
 
 /* ---------- 6) 마이크 음표 입력 (#mic) ---------- */
 let micOn=false,micTracker=createMicTracker();
+/* v13: 마지막으로 마이크가 넣은 음표 기억 {i: 인덱스, note: 음표 객체, onset: 시작 시각(ms)}
+   · 자동 길이 모드에서 다음 음이 들어올 때 IOI(다음 onset − 이 onset)로 이 음표의 길이를 소급 갱신한다.
+   · undo/삭제로 악보가 바뀌면 S.notes[i]가 더 이상 같은 객체가 아니어서 micLastValid()가 자동으로 추적을 끊는다. */
+let micLastNote=null;
+
+/* ----- v13: 마이크 입력 3단계 음 길이 자동 분류 (8분 · 4분 · 2분) -----
+   [왜 IOI(Inter-Onset Interval)인가]
+     마이크로는 '음이 시작된 순간(onset)'만 알 수 있고, 그 음이 언제 끝나는지는 알 수 없다.
+     (같은 소리가 계속 울리면 tracker가 지속음으로 무시하므로 끝 시각이 따로 오지 않는다.)
+     그래서 '직전 음의 시작 → 다음 음의 시작' 사이의 시간 dt로 직전 음의 길이를 짐작한다.
+     사람이 박자에 맞춰 연주하면 짧게 친 음은 다음 음이 빨리 오고, 길게 끄는 음은 다음 음이 늦게 온다.
+   [경계값 — 1박(beatMs = 60000 / BPM) 기준]
+     · dt <  beatMs × 0.72        → 8분음표(8)  : '짧은 음' — 반박 안에 다음 음이 온다
+     ·      beatMs × 0.72 ~ 1.45  → 4분음표(4)  : '보통 음' — 한 박 안팎
+     · dt ≥  beatMs × 1.45        → 2분음표(2)  : '긴 음' — 한 박 반 이상 끈다
+     왜 0.72와 1.45인가: (1) 사람은 정확히 0.5박/1박에 튕기지 않고 조금씩 늦거나 당긴다.
+       단순한 0.5·1.0 경계로 나누면 4분음표를 조금 빠르게 친 경우(예: 0.45박) 8분으로 잘못 바뀐다.
+       (2) 0.72는 '8분(0.5박)과 4분(1박) 사이에서 조금 넓게 잡은 경계'라 8분은 거의 안 놓치고
+       4분이 8분으로 떨어지는 것만 막는다. 1.45도 마찬가지로 4분(1박)과 2분(2박) 사이에서
+       '한 박 반'에 두어, 여운이 조금 길어진 4분음표는 4분으로 남기고 그보다 확실히 길 때만 2분으로 올린다.
+       (3) 90 BPM이면 beatMs≈667ms → 8분 < 0.48초 · 4분 0.48~0.97초 · 2분 ≥ 0.97초.
+     [마감 처리]
+       · 새 음이 들어오면 그 전에 micLastNote의 길이를 micDurFromIoi(dt, S.bpm, mode)로 갱신하고
+         새 음은 일단 4분으로 넣는다(그 다음 음이 들어올 때 다시 정해진다).
+       · 새 음이 beatMs×1.6(90 BPM이면 약 1.07초) 동안 안 들어오면(무음이 길게 이어지거나 여운을 길게 끄는 중)
+         마지막 음을 2분으로 마감한다(micAutoTick → micFinalizeLast).
+       · '마이크 입력 정지'(micOff) 때도 지금까지의 경과가 beatMs×1.45 이상이면 마지막 음을 2분으로 마감한다.
+     [4분 고정 모드] (#micDurMode='fixed', 기본값)
+       · 기존 v12와 완전히 동일하게 모든 마이크 음을 4분으로 넣는다. micDurFromIoi는 늘 4를 돌려주고,
+         micAutoTick·micFinalizeLast는 아무 일도 하지 않는다.
+     [Undo와의 관계]
+       · 새 음을 넣을 때 snap() 한 번으로 '직전 음 길이 갱신 + 새 음 삽입'을 함께 되돌릴 수 있다.
+       · 자동 마감(2분)은 새 스냅을 쌓지 않는다 — 직후 ↩하면 그 음표를 넣기 직전 상태로 돌아간다.
+       · undo 뒤에는 micLastNote의 음표 객체가 바뀌므로 micLastValid()가 추적을 끊어 엉뚱한 칸을 고치지 않는다. */
+const MIC_DUR_SHORT=0.72,MIC_DUR_LONG=1.45,MIC_DUR_IDLE=1.6,MIC_DUR_DEFAULT_BPM=90;
+/* micBeatMs(bpm): 한 박 길이(ms). BPM이 없거나 0·음수·NaN이면 기본 90 BPM. */
+function micBeatMs(bpm){
+ const b=(bpm>0&&isFinite(bpm))?bpm:MIC_DUR_DEFAULT_BPM;
+ return 60000/b;
+}
+/* micDurFromIoi(dt,bpm,mode): IOI(ms)로 직전 음의 길이를 8·4·2분 중 하나로 정한다. mode!=='auto'면 항상 4(4분 고정, v12와 똑같다). */
+function micDurFromIoi(dt,bpm,mode){
+ if(mode!=='auto')return 4;            /* 4분 고정 — v12와 똑같이 동작 */
+ if(!(dt>0)||!isFinite(dt))return 4;
+ const beatMs=micBeatMs(bpm);
+ if(dt<beatMs*MIC_DUR_SHORT)return 8;  /* 짧은 음: 0.72박 미만 */
+ if(dt<beatMs*MIC_DUR_LONG)return 4;   /* 보통 음: 0.72박 이상 1.45박 미만 */
+ return 2;                             /* 긴 음: 1.45박 이상 */
+}
+/* micDurMode(): 지금 선택된 음 길이 모드 'auto' | 'fixed'. 컨트롤이 없으면 기존 동작(fixed). */
+function micDurMode(){const s=$('#micDurMode');return s&&s.value==='auto'?'auto':'fixed'}
+/* micDurHintText(bpm,mode): #micDurHint에 넣을 안내 문장. 예) 자동 · 90 BPM · 8분<0.48초 · 4분 0.48~0.97초 · 2분≥0.97초 */
+function micDurHintText(bpm,mode){
+ if(mode!=='auto')return '4분 고정 — 길이는 넣은 뒤 음표를 탭해서 고칩니다';
+ const beat=micBeatMs(bpm),lo=(beat*MIC_DUR_SHORT/1000).toFixed(2),hi=(beat*MIC_DUR_LONG/1000).toFixed(2);
+ const b=Math.round((bpm>0&&isFinite(bpm))?bpm:MIC_DUR_DEFAULT_BPM);
+ return '자동 · '+b+' BPM · 8분<'+lo+'초 · 4분 '+lo+'~'+hi+'초 · 2분≥'+hi+'초';
+}
+/* micDurSync(): BPM·모드·패널 표시 상태가 바뀔 때 안내 문장을 다시 쓴다. */
+function micDurSync(){
+ const h=$('#micDurHint');if(!h)return;
+ h.textContent=micDurHintText(S.bpm,micDurMode());
+}
 function micSetUI(){
  const b=$('#mic'),p=$('#micp');if(!b||!p)return;
  b.classList.toggle('on',micOn);b.setAttribute('aria-pressed',micOn?'true':'false');
  p.hidden=!micOn;
+ micDurSync();/* v13: 빠르기(S.bpm)·길이 모드에 맞는 경계 시간 안내를 패널과 함께 갱신 */
 }
 /* micToWritten(soundingMidi): 마이크가 들은 '실제 울림' MIDI를 악보에 적을 음높이로 바꾼다.
    · #micMode='g'(기타, v10부터 기본값): 기타 악보는 실제 울림보다 한 옥타브 위에 적으므로 +12.
@@ -3325,37 +3420,80 @@ function micLiveText(p){
  const r=Math.round(p.midi),c=Math.round(noteCents(p.freq,r)),w=micToWritten(r);
  return '듣는 중: '+midiToName(r)+' '+p.freq.toFixed(1)+'Hz '+(c>0?'+':'')+c+'¢ → 기록 '+midiToName(w);
 }
-/* micEnterWritten(m): 마이크로 받은 음을 4분음표(d=4)로 넣는다. 키보드 입력과 같은 자리(선택한 음표 뒤, 선택이 없으면 맨 끝)에
-   insertNote로 끼워 넣고 새 음표를 선택한다. 되돌리기 1단계로 쌓이고, 마디가 차면 render()가 다음 마디를 자동으로 만든다. */
-function micEnterWritten(m){
+/* micLastValid(): 마지막 마이크 음표가 아직 악보의 같은 자리에 같은 객체로 남아 있으면 micLastNote를 돌려주고,
+   undo·삭제·불러오기 등으로 바뀌었으면 추적을 끊고 null을 돌려준다. */
+function micLastValid(){
+ if(!micLastNote)return null;
+ const n=S.notes[micLastNote.i];
+ if(!n||n!==micLastNote.note){micLastNote=null;return null}
+ return micLastNote;
+}
+/* micSetLastDur(d): 마지막 마이크 음표의 길이를 d로 바꾼다(바뀔 때만 다시 그림). 성공하면 true. */
+function micSetLastDur(d){
+ const last=micLastValid();if(!last||last.note.p==null||last.note.d===d)return false;
+ last.note.d=d;all();
+ return true;
+}
+/* micFinalizeLast(now): 자동 모드에서 마지막 마이크 음이 시작(onset)부터 1.45박 이상 이어졌으면 2분으로 마감한다. */
+function micFinalizeLast(now){
+ if(micDurMode()!=='auto'||now==null)return false;
+ const last=micLastValid();if(!last||last.onset==null)return false;
+ if(now-last.onset>=micBeatMs(S.bpm)*MIC_DUR_LONG)return micSetLastDur(2);
+ return false;
+}
+/* micAutoTick(now): 마이크 프레임마다 불린다. 자동 모드에서 새 음 없이 beatMs×1.6(90 BPM 약 1.07초)이 지나면
+   마지막 음을 2분으로 마감한다(무음이 길게 이어지거나 한 음을 길게 끄는 경우). */
+function micAutoTick(now){
+ if(micDurMode()!=='auto'||now==null)return;
+ const last=micLastValid();if(!last||last.onset==null)return;
+ if(now-last.onset>=micBeatMs(S.bpm)*MIC_DUR_IDLE)micFinalizeLast(now);
+}
+/* micEnterWritten(m, now): 마이크로 받은 음을 넣는다. 키보드 입력과 같은 자리(선택한 음표 뒤, 선택이 없으면 맨 끝)에
+   insertNote로 끼워 넣고 새 음표를 선택한다. 새 음은 일단 4분음표(d=4).
+   · v13 자동 모드: now(현재 프레임 시각)가 오면 직전 마이크 음의 길이를 dt=now−prevOnset으로 먼저 정하고,
+     이번 음은 다음 음이 올 때(또는 마감 때) 길이가 정해진다.
+   · '직전 길이 갱신 + 새 음 삽입'이 snap() 한 번이라 되돌리기(↩) 한 번에 둘 다 되돌아간다. */
+function micEnterWritten(m,now){
  snap();
+ const prev=micLastValid();
+ if(now!=null&&prev&&prev.onset!=null&&now>prev.onset&&micDurMode()==='auto'){
+  const d=micDurFromIoi(now-prev.onset,S.bpm,'auto');
+  if(prev.note.p!=null&&prev.note.d!==d)prev.note.d=d;/* 직전 음 길이 소급 갱신 */
+ }
  const i=sel>=0?sel+1:S.notes.length;
- insertNote(i,{p:m,d:4,c:'',l:''});
+ const note={p:m,d:4,c:'',l:''};
+ insertNote(i,note);
  sel=i;ed=-1;rgm=false;rep=false;
  all();
+ micLastNote={i,note,onset:now==null?null:now};
  msg(midiToName(m)+' 음표를 넣었습니다');
 }
 function micOff(){
  if(!micOn&&Mic.mode!=='note')return;
- micOn=false;Mic.stop();micTracker.reset();micSetUI();
+ /* v13: 자동 모드에서는 끄기 직전에 마지막 음이 충분히 길었으면 2분으로 마감한다 */
+ if(micOn&&micDurMode()==='auto')micFinalizeLast(performance.now());
+ micOn=false;Mic.stop();micTracker.reset();micLastNote=null;micSetUI();
 }
 $('#mic').onclick=()=>{
  if(micOn){micOff();msg('마이크 입력을 껐습니다');return}
  if(tunerOpenState)tunerClose();
- micOn=true;micTracker=createMicTracker();micSetUI();
+ micOn=true;micTracker=createMicTracker();micLastNote=null;micSetUI();
  $('#micLive').textContent='마이크를 켜는 중…';
  Mic.start('note',(p,now)=>{
   if(!micOn)return;
   $('#micLive').textContent=p?micLiveText(p):'소리를 기다리는 중…';
   let midi=null;
   if(p&&p.freq>0)midi=micTracker.feed(p,now);else micTracker.feed(null,now);
-  if(midi!=null)micEnterWritten(micToWritten(midi));
+  if(midi!=null)micEnterWritten(micToWritten(midi),now);
+  micAutoTick(now);/* v13: 새 음 없이 1.6박 넘게 지나면 마지막 음을 2분으로 마감 */
  },(text,kind)=>{
   if(!micOn)return;
   $('#micLive').textContent=text;
-  if(kind==='err'){msg(text);micOn=false;micSetUI();Mic.stop()}
+  if(kind==='err'){msg(text);micOn=false;micLastNote=null;micSetUI();Mic.stop()}
  });
 };
+/* v13: 길이 모드 선택을 바꾸면 안내 문장을 갱신한다. (자동을 고르면 바로 아래 안내에 8/4/2분 경계 시간이 보인다) */
+if($('#micDurMode'))$('#micDurMode').addEventListener('change',()=>{micDurSync();if(micOn)msg(micDurMode()==='auto'?'음 길이 자동 — 짧게 8분 · 보통 4분 · 길게 2분':'음 길이 4분 고정')});
 
 /* ---------- 7) 기타 튜너 (#tunerBtn → #tuner) ---------- */
 const TUNER_STRINGS=[40,45,50,55,59,64];/* 표준 튜닝 6번 E2 · 5번 A2 · 4번 D3 · 3번 G3 · 2번 B3 · 1번 E4 */
