@@ -3031,10 +3031,12 @@ function noteCents(freq,midi){return 1200*Math.log2(freq/midiToFreq(Math.round(m
 /* ---------- 2) 피치 검출(순수 함수) ----------
    detectPitch(buf, sr, opts): Float32Array 파형 buf(샘플레이트 sr)에서 기본 주파수를 찾는다.
      · 반환: {freq, clarity(0~1 선명도), rms(소리 크기), midi, nearest, name, cents} 또는 못 찾으면 null.
-     · opts: {minFreq=55, maxFreq=1200, rmsMin=0.01, threshold=0.18}
+     · opts: {minFreq=55, maxFreq=1200, rmsMin=0.01, threshold=0.18, lowOctaveGuard=false}
        - minFreq 55Hz(기타 6번줄 E2=82Hz보다 낮게) ~ maxFreq 1200Hz(높은 음/배음까지)
        - rmsMin: 이보다 조용하면 무음으로 보고 바로 null (주변 잡음으로 음표가 찍히지 않게)
        - threshold: YIN 차분 함수가 이 값보다 작은 첫 골짜기를 '주기'로 인정
+       - lowOctaveGuard (v15, 기본 false): 참이면 ③-c '낮은 옥타브 고스트 가드'를 켠다 — 기음 + f0/2 공명이
+         섞였을 때 한 옥타브 아래로 잘못 잡히는 것을 막는다. 음표 입력만 켜고 튜너는 끈다(튜너 동작 보존).
    [YIN 방법 4단계]
      ① 차분 함수 d(τ)=Σ(x[i] − x[i+τ])² : 파형을 τ샘플만큼 밀었을 때 얼마나 다른가.
         주기와 같은 τ에서 같은 파형이 겹쳐 d(τ)가 0에 가까워진다.
@@ -3123,11 +3125,71 @@ function detectPitch(buf,sr,opts){
     높은 음의 하향 옥타브 오류는 아예 만들지 않는다.
     (깨끗한 음 등으로 τ가 이미 진짜 주기일 때는 cm[τ]가 매우 작아서 이 조건에 걸리지 않는다.
      또 2τ가 maxLag를 넘으면(낮은 음) 보정할 후보가 없으므로 그대로 둔다.) */
+ let octSwitched=false;/* v15: ③-b가 2τ로 '내려' 바로잡았는지 표시 — 아래 ③-c 가드에서 진짜 낮은 음과 구분하는 데 쓴다 */
  if(2*tau<=maxLag&&cm[tau]>=.06){
   const half=Math.max(2,Math.round(tau*.1));/* 2τ 주변 탐색 반폭(샘플): 짧은 주기는 2샘플, 긴 주기는 10% */
   const c=2*tau;let b2=c;
   for(let j=Math.max(minLag,c-half);j<=Math.min(maxLag,c+half);j++)if(cm[j]<cm[b2])b2=j;
-  if(cm[b2]<threshold&&cm[b2]<cm[tau]*.35)tau=b2;
+  if(cm[b2]<threshold&&cm[b2]<cm[tau]*.35){tau=b2;octSwitched=true}
+ }
+ /* ③-c (v15) 낮은 옥타브(아래 배음) 고스트 방어 — 음표 입력(note)에서만 켠다(opts.lowOctaveGuard)
+    [v15 — 2026-12-23 세미님 실제 기타 테스트: "딩가딩쪽은 아직 낮은배음 들어가는문제가 여전하있어 ... 라 시 도 부근에서?"]
+      · 증상: A3(220Hz)·B3(246.94Hz)·C4(261.63Hz)와 한 옥타브 위 A4·B4·C5를 튕기면 실제 음보다 정확히
+        한 옥타브 아래(A2·B2·C3, A3·B3·C4)가 음표로 들어왔다. 튜너는 정상(세미님 "튜너는 좋아")이라 그대로 둔다.
+      · 원인(합성 진단 tmp/v2build/diag-v15.js): 기타 울림통 공명(클래식 기타 공기 공명 ~100~130Hz)이나
+        아래 줄의 약한 공명이 기음의 절반 주파수 f0/2로 섞이면 합성 파형의 진짜 주기가 '두 배 긴 주기(2T)'가 된다.
+        공명 비율이 기음 진폭의 약 10~12%만 넘어도 YIN의 첫 골짜기가 옥타브 아래 주기 2T에서 잡히거나,
+        (공명이 더 약할 때는) ③이 한 옥타브 위 반주기 T를 먼저 집은 뒤 ③-b가 2T로 내려 바로잡아
+        음표 입력이 첫 프레임부터 한 옥타브 아래 음을 넣어 버렸다. 추적기(createMicTracker)의 ±12 octaveLock은
+        '윗음이 먼저 들어간 뒤'의 꼬리만 막으므로, 시작부터 아래 옥타브로 잘못 잡히는 이 경우는 막지 못했다.
+        (진단 (a)에서 확인. 감쇠 꼬리 경로 (b)는 octaveLock·tailDecay가 이미 정상 차단하고 있었다.)
+      · 판별 원리(두 가지를 함께 본다):
+        1) 스펙트럼: 검출된 낮은 주파수 f의 3배음(3f)이 2배음(2f)에 비해 거의 없다(a3r < 0.05).
+           진짜 낮은 음(기타 줄)은 1·2·3…배음이 고루 있어 3배음/2배음 ≈ 0.1~0.75인데, 울림통 공명은
+           거의 단일 사인파라 3f(기음의 1.5배 — 기타 줄의 배음이 아닌 곳)에 에너지가 거의 없다.
+           → 한 옥타브 아래로 잡힌 것이 '실제 기음 f0=2f + 약한 f0/2 공명'임을 가리킨다.
+        2) YIN 반주기 값(cmHalf): 검출 주기 τ의 절반(τ/2, 한 옥타브 위 음의 주기) 근처에서도 cmnd가
+           문턱(0.50) 아래면 파형이 사실은 '한 옥타브 위 주기'로 반복된다는 뜻 → 위 옥타브가 진짜 음이다.
+           단 ③-b로 내려 바로잡은 경우(octSwitched)에는 이 조건을 쓰지 않는다: 기음이 아주 약한 '진짜 낮은 음'
+           (예: 기음 0.15·2배음 1.0)은 ③이 반주기 T를 먼저 집고 ③-b가 2T로 내려 고친 것이라 cmHalf가 작지만
+           진짜 낮은 음이기 때문이다(합성 480건 오교정 0건).
+      · 동작: 두 조건에 걸리면 τ를 τ/2 근처의 가장 깊은 골짜기(b3)로 바꾼 뒤 ④ 포물선 보간으로 넘긴다
+        → 한 옥타브 위(실제 튕긴 음)로 검출된다. 단 2f 성분이 신호 RMS의 8% 이상일 때만 가드한다
+        (순수 사인파처럼 2f·3f가 둘 다 없는 입력은 비율이 0/0이 되므로 거짓 양성을 막는다).
+      · 진짜 한 옥타브 아래 줄을 힘주어 새로 튕긴 입력은: 기음 1f와 3배음 3f가 있어 a3r≈0.5~0.7,
+        cmHalf≥0.54라 조건에 걸리지 않는다 → 그대로 아래 옥타브로 통과한다(합성 480건 그대로).
+      · 옵션을 끄면(튜너: 70ms·rmsMin .006·createTunerStabilizer 그대로) 이 블록은 실행되지 않아
+        v14와 완전히 동일하게 동작한다.
+      · 합성 진단(tmp/v2build/diag-v15.js, 44100/48000Hz, 라·시·도 및 이웃 12음, 공명 비율 10~40%·
+        비정확 ±1% 포함): 낮은 옥타브 오검출 2,732건 → 가드 후 0건. 공명 없는 깨끗한 음 192건·
+        진짜 낮은 음 480건은 그대로(오교정 0건). 시간축 시뮬레이션에서도 첫 음이 A3→A2로 새던 것이
+        A3로 정상 기록되고, 감쇠 꼬리의 −12는 v13 octaveLock이 이미 막고 있었다. */
+ if(opts.lowOctaveGuard&&tau>=2*minLag&&tau/2>=minLag){
+  const halfC=Math.round(tau/2);/* 한 옥타브 위 후보의 주기(샘플) */
+  const hw=Math.max(2,Math.round(halfC*.1));/* 반주기 주변 탐색 반폭 */
+  let b3=halfC;
+  for(let j=Math.max(minLag,halfC-hw);j<=Math.min(maxLag,halfC+hw);j++)if(cm[j]<cm[b3])b3=j;
+  const cmHalf=cm[b3];
+  /* 정밀 주파수(④와 같은 포물선 보간)로 fLow를 구해 2f·3f 성분 진폭을 잰다 */
+  let pt=tau;
+  if(tau>1&&tau<maxLag){const y0=cm[tau-1],y1=cm[tau],y2=cm[tau+1],den=2*(2*y1-y0-y2);if(Math.abs(den)>1e-9)pt=tau+(y2-y0)/den}
+  const fLow=dsr/pt,f2=2*fLow,f3=3*fLow;/* 2f=실제로 튕긴 음의 기음 후보 · 3f=진짜 낮은 음이면 기타 줄의 3배음 자리 */
+  /* 두 주파수(2f·3f)의 진폭을 한 번의 루프로 잰다(Hann 창, 회전인수 점화식이라 sin·cos는 처음에만 계산) */
+  let c2r=1,c2i=0,c3r=1,c3i=0;
+  const k2r=Math.cos(2*Math.PI*f2/dsr),k2i=Math.sin(2*Math.PI*f2/dsr),k3r=Math.cos(2*Math.PI*f3/dsr),k3i=Math.sin(2*Math.PI*f3/dsr);
+  let x2r=0,x2i=0,x3r=0,x3i=0;const N=data.length;
+  for(let i=0;i<N;i++){
+   const w=.5-.5*Math.cos(2*Math.PI*i/(N-1)),v=data[i]*w;
+   x2r+=v*c2r;x2i+=v*c2i;x3r+=v*c3r;x3i+=v*c3i;
+   let tr=c2r*k2r-c2i*k2i;c2i=c2r*k2i+c2i*k2r;c2r=tr;
+   tr=c3r*k3r-c3i*k3i;c3i=c3r*k3i+c3i*k3r;c3r=tr;
+  }
+  /* Hann 창 DFT의 진폭 근사: 창 합이 N/2이므로 진폭 ≈ 4·|X|/N. */
+  const a2amp=4*Math.sqrt(x2r*x2r+x2i*x2i)/N,a3amp=4*Math.sqrt(x3r*x3r+x3i*x3i)/N;
+  const a3r=a3amp/(a2amp+1e-9);
+  /* 2f 성분이 실제로 있을 때만 가드한다(순수 사인파처럼 2f·3f가 둘 다 없는 입력은 0/0이라 거짓 양성 방지).
+     기음+공명 고스트에서는 2f(=실제로 튕긴 기음)가 신호 RMS의 상당 부분을 차지한다. */
+  if(a2amp>=rms*.08&&(a3r<.05||(!octSwitched&&cmHalf<.50&&a3r<.12))&&dsr/b3<=maxFreq*1.02)tau=b3;
  }
  /* ④ 포물선 보간으로 정밀 주기 */
  let period=tau;
@@ -3391,7 +3453,9 @@ const Mic={
      /* v14: 폴링할 때마다 지금 선택된 감도를 읽는다 — 켠 채로 #micSens를 바꿔도 다음 프레임부터 바로 반영.
         보통은 v13의 rmsMin(튜너 .006 · 음표 .008) 그대로, 높게는 설정값(튜너 .006 유지 · 음표 .006)을 쓴다. */
      const effRmsMin=micSensMode()==='high'?(mode==='tuner'?micSensConfig().tunerRmsMin:micSensConfig().rmsMin):rmsMin;
-     const p=detectPitch(this.buf,ctx.sampleRate,{minFreq:60,maxFreq:1200,rmsMin:effRmsMin,threshold:.18});
+     /* v15: 음표 입력(note)에서만 낮은 옥타브 고스트 가드(③-c lowOctaveGuard)를 켠다 — 라·시·도 부근의
+        아래 배음/울림통 공명 오검출 방어. 튜너는 옵션을 끄므로 v14와 완전히 동일하게 동작한다. */
+     const p=detectPitch(this.buf,ctx.sampleRate,{minFreq:60,maxFreq:1200,rmsMin:effRmsMin,threshold:.18,lowOctaveGuard:mode==='note'});
      const now=performance.now();
      if(this.onFrame)this.onFrame(p,now);
     }catch(e){}
@@ -3423,28 +3487,34 @@ let micOn=false,micTracker=createMicTracker();
    · undo/삭제로 악보가 바뀌면 S.notes[i]가 더 이상 같은 객체가 아니어서 micLastValid()가 자동으로 추적을 끊는다. */
 let micLastNote=null;
 
-/* ----- v13: 마이크 입력 3단계 음 길이 자동 분류 (8분 · 4분 · 2분) -----
+/* ----- v13: 마이크 입력 3단계 음 길이 자동 분류 (8분 · 4분 · 2분) — v15에서 경계값 완화 -----
    [왜 IOI(Inter-Onset Interval)인가]
-     마이크로는 '음이 시작된 순간(onset)'만 알 수 있고, 그 음이 언제 끝나는지는 알 수 없다.
+     마이크로는 '음이 시작된 순간(onset)'만 알 수 있고 그 음이 언제 끝나는지는 알 수 없다.
      (같은 소리가 계속 울리면 tracker가 지속음으로 무시하므로 끝 시각이 따로 오지 않는다.)
      그래서 '직전 음의 시작 → 다음 음의 시작' 사이의 시간 dt로 직전 음의 길이를 짐작한다.
      사람이 박자에 맞춰 연주하면 짧게 친 음은 다음 음이 빨리 오고, 길게 끄는 음은 다음 음이 늦게 온다.
-   [경계값 — 1박(beatMs = 60000 / BPM) 기준]
-     · dt <  beatMs × 0.72        → 8분음표(8)  : '짧은 음' — 반박 안에 다음 음이 온다
-     ·      beatMs × 0.72 ~ 1.45  → 4분음표(4)  : '보통 음' — 한 박 안팎
-     · dt ≥  beatMs × 1.45        → 2분음표(2)  : '긴 음' — 한 박 반 이상 끈다
-     왜 0.72와 1.45인가: (1) 사람은 정확히 0.5박/1박에 튕기지 않고 조금씩 늦거나 당긴다.
-       단순한 0.5·1.0 경계로 나누면 4분음표를 조금 빠르게 친 경우(예: 0.45박) 8분으로 잘못 바뀐다.
-       (2) 0.72는 '8분(0.5박)과 4분(1박) 사이에서 조금 넓게 잡은 경계'라 8분은 거의 안 놓치고
-       4분이 8분으로 떨어지는 것만 막는다. 1.45도 마찬가지로 4분(1박)과 2분(2박) 사이에서
-       '한 박 반'에 두어, 여운이 조금 길어진 4분음표는 4분으로 남기고 그보다 확실히 길 때만 2분으로 올린다.
-       (3) 90 BPM이면 beatMs≈667ms → 8분 < 0.48초 · 4분 0.48~0.97초 · 2분 ≥ 0.97초.
+   [경계값 — 1박(beatMs = 60000 / BPM) 기준 · v15 값]
+     · dt <  beatMs × 0.80        → 8분음표(8)  : '짧은 음' — 반 박 안팎
+     ·      beatMs × 0.80 ~ 1.80  → 4분음표(4)  : '보통 음' — 한 박 안팎에서 한 박 반 남짓
+     · dt ≥  beatMs × 1.80        → 2분음표(2)  : '긴 음' — 두 박에 가깝게 끌 때
+     왜 0.80·1.80·2.2인가 (v15 변경 이유):
+       v13의 0.72·1.45·1.6은 '박자에 맞춰 정확히 친다'를 가정한 값이라, 기타를 한 음씩 '띵가딩'하며
+       음 사이 숨 고르기·여운이 길어지는 실제 입력을 실제보다 길게 잡았다.
+       [v15 — 2026-12-23 세미님 실제 기타 테스트: "그리고 길이 자동도 뭔가 실제보다 길게잡히는느낌인데?"]
+       특히 90 BPM 기준 0.97초만 지나면 2분음표, 1.07초만 새 음이 없어도 자동 2분음표로 승격돼
+       4분음표가 2분음표로, 8분음표가 4분음표로 자주 뻥튀기됐다(120 BPM이면 0.725초·0.8초로 더 심함).
+       그래서 세 경계를 모두 '짧은 쪽·긴 쪽에 여유'를 주게 옮겼다:
+         · MIC_DUR_SHORT 0.72 → 0.80 : 반 박(0.5)과 한 박(1.0) 사이에서 조금 더 위 → 8분음표가 4분으로 덜 밀린다
+         · MIC_DUR_LONG  1.45 → 1.80 : 한 박 반(1.5)에서 두 박(2.0) 쪽으로 → 정말 길게 끌어야 2분음표
+         · MIC_DUR_IDLE  1.6  → 2.2  : 무음 대기만으로 2분으로 성급히 승격되지 않는다(2박에 조금 못 미치게)
+       · 90 BPM(beatMs≈667ms): 8분 < 0.53초 · 4분 0.53~1.20초 · 2분 ≥ 1.20초 · 자동 마감 1.47초
+       · 120 BPM(beatMs=500ms): 8분 < 0.40초 · 4분 0.40~0.90초 · 2분 ≥ 0.90초 · 자동 마감 1.10초
      [마감 처리]
        · 새 음이 들어오면 그 전에 micLastNote의 길이를 micDurFromIoi(dt, S.bpm, mode)로 갱신하고
          새 음은 일단 4분으로 넣는다(그 다음 음이 들어올 때 다시 정해진다).
-       · 새 음이 beatMs×1.6(90 BPM이면 약 1.07초) 동안 안 들어오면(무음이 길게 이어지거나 여운을 길게 끄는 중)
+       · 새 음이 beatMs×2.2(90 BPM이면 약 1.47초) 동안 안 들어오면(무음이 길게 이어지거나 여운을 길게 끄는 중)
          마지막 음을 2분으로 마감한다(micAutoTick → micFinalizeLast).
-       · '마이크 입력 정지'(micOff) 때도 지금까지의 경과가 beatMs×1.45 이상이면 마지막 음을 2분으로 마감한다.
+       · '마이크 입력 정지'(micOff) 때도 지금까지의 경과가 beatMs×1.80 이상이면 마지막 음을 2분으로 마감한다.
      [4분 고정 모드] (#micDurMode='fixed', 기본값)
        · 기존 v12와 완전히 동일하게 모든 마이크 음을 4분으로 넣는다. micDurFromIoi는 늘 4를 돌려주고,
          micAutoTick·micFinalizeLast는 아무 일도 하지 않는다.
@@ -3452,7 +3522,7 @@ let micLastNote=null;
        · 새 음을 넣을 때 snap() 한 번으로 '직전 음 길이 갱신 + 새 음 삽입'을 함께 되돌릴 수 있다.
        · 자동 마감(2분)은 새 스냅을 쌓지 않는다 — 직후 ↩하면 그 음표를 넣기 직전 상태로 돌아간다.
        · undo 뒤에는 micLastNote의 음표 객체가 바뀌므로 micLastValid()가 추적을 끊어 엉뚱한 칸을 고치지 않는다. */
-const MIC_DUR_SHORT=0.72,MIC_DUR_LONG=1.45,MIC_DUR_IDLE=1.6,MIC_DUR_DEFAULT_BPM=90;
+const MIC_DUR_SHORT=0.80,MIC_DUR_LONG=1.80,MIC_DUR_IDLE=2.2,MIC_DUR_DEFAULT_BPM=90;
 /* micBeatMs(bpm): 한 박 길이(ms). BPM이 없거나 0·음수·NaN이면 기본 90 BPM. */
 function micBeatMs(bpm){
  const b=(bpm>0&&isFinite(bpm))?bpm:MIC_DUR_DEFAULT_BPM;
@@ -3463,13 +3533,13 @@ function micDurFromIoi(dt,bpm,mode){
  if(mode!=='auto')return 4;            /* 4분 고정 — v12와 똑같이 동작 */
  if(!(dt>0)||!isFinite(dt))return 4;
  const beatMs=micBeatMs(bpm);
- if(dt<beatMs*MIC_DUR_SHORT)return 8;  /* 짧은 음: 0.72박 미만 */
- if(dt<beatMs*MIC_DUR_LONG)return 4;   /* 보통 음: 0.72박 이상 1.45박 미만 */
- return 2;                             /* 긴 음: 1.45박 이상 */
+ if(dt<beatMs*MIC_DUR_SHORT)return 8;  /* 짧은 음: 0.80박 미만 */
+ if(dt<beatMs*MIC_DUR_LONG)return 4;   /* 보통 음: 0.80박 이상 1.80박 미만 */
+ return 2;                             /* 긴 음: 1.80박 이상 */
 }
 /* micDurMode(): 지금 선택된 음 길이 모드 'auto' | 'fixed'. 컨트롤이 없으면 기존 동작(fixed). */
 function micDurMode(){const s=$('#micDurMode');return s&&s.value==='auto'?'auto':'fixed'}
-/* micDurHintText(bpm,mode): #micDurHint에 넣을 안내 문장. 예) 자동 · 90 BPM · 8분<0.48초 · 4분 0.48~0.97초 · 2분≥0.97초 */
+/* micDurHintText(bpm,mode): #micDurHint에 넣을 안내 문장. 예) 자동 · 90 BPM · 8분<0.53초 · 4분 0.53~1.20초 · 2분≥1.20초 (v15 경계값에서 자동 계산) */
 function micDurHintText(bpm,mode){
  if(mode!=='auto')return '4분 고정 — 길이는 넣은 뒤 음표를 탭해서 고칩니다';
  const beat=micBeatMs(bpm),lo=(beat*MIC_DUR_SHORT/1000).toFixed(2),hi=(beat*MIC_DUR_LONG/1000).toFixed(2);
@@ -3523,14 +3593,14 @@ function micSetLastDur(d){
  last.note.d=d;all();
  return true;
 }
-/* micFinalizeLast(now): 자동 모드에서 마지막 마이크 음이 시작(onset)부터 1.45박 이상 이어졌으면 2분으로 마감한다. */
+/* micFinalizeLast(now): 자동 모드에서 마지막 마이크 음이 시작(onset)부터 1.80박(v15) 이상 이어졌으면 2분으로 마감한다. */
 function micFinalizeLast(now){
  if(micDurMode()!=='auto'||now==null)return false;
  const last=micLastValid();if(!last||last.onset==null)return false;
  if(now-last.onset>=micBeatMs(S.bpm)*MIC_DUR_LONG)return micSetLastDur(2);
  return false;
 }
-/* micAutoTick(now): 마이크 프레임마다 불린다. 자동 모드에서 새 음 없이 beatMs×1.6(90 BPM 약 1.07초)이 지나면
+/* micAutoTick(now): 마이크 프레임마다 불린다. 자동 모드에서 새 음 없이 beatMs×2.2(v15, 90 BPM 약 1.47초)이 지나면
    마지막 음을 2분으로 마감한다(무음이 길게 이어지거나 한 음을 길게 끄는 경우). */
 function micAutoTick(now){
  if(micDurMode()!=='auto'||now==null)return;
@@ -3574,7 +3644,7 @@ $('#mic').onclick=()=>{
   let midi=null;
   if(p&&p.freq>0)midi=micTracker.feed(p,now);else micTracker.feed(null,now);
   if(midi!=null)micEnterWritten(micToWritten(midi),now);
-  micAutoTick(now);/* v13: 새 음 없이 1.6박 넘게 지나면 마지막 음을 2분으로 마감 */
+  micAutoTick(now);/* v13: 새 음 없이 2.2박(v15) 넘게 지나면 마지막 음을 2분으로 마감 */
  },(text,kind)=>{
   if(!micOn)return;
   $('#micLive').textContent=text;
