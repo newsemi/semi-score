@@ -3702,10 +3702,22 @@ let micLastNote=null;
      (같은 소리가 계속 울리면 tracker가 지속음으로 무시하므로 끝 시각이 따로 오지 않는다.)
      그래서 '직전 음의 시작 → 다음 음의 시작' 사이의 시간 dt로 직전 음의 길이를 짐작한다.
      사람이 박자에 맞춰 연주하면 짧게 친 음은 다음 음이 빨리 오고, 길게 끄는 음은 다음 음이 늦게 온다.
-   [경계값 — 1박(beatMs = 60000 / BPM) 기준 · v15 값]
-     · dt <  beatMs × 0.80        → 8분음표(8)  : '짧은 음' — 반 박 안팎
-     ·      beatMs × 0.80 ~ 1.80  → 4분음표(4)  : '보통 음' — 한 박 안팎에서 한 박 반 남짓
-     · dt ≥  beatMs × 1.80        → 2분음표(2)  : '긴 음' — 두 박에 가깝게 끌 때
+   [v17 — 2026-12-24 박자 반전 버그 수정: note.d 숫자 인코딩을 바로잡음]
+     세미님 실기타 테스트: "딩가딩 좀 이상하다? 박자를 반대로 인식하는거같은데?
+     긴소리는 짧은음으로 짧은소리는 긴음으로?"
+     · 이 앱의 note.d는 '16분음표 1칸 = 1' 단위다(#durs 버튼의 data-d와 같음, DL=[1,2,3,4,6,8,12,16]):
+         1=16분 · 2=8분 · 3=점8분 · 4=4분 · 6=점4분 · 8=2분 · 12=점2분 · 16=온음
+       즉 8은 '8분음표'가 아니라 '2분음표(빈 음표머리, 기둥만)', 2는 '2분음표'가 아니라 '8분음표(꼬리/빔)'다.
+       (그림에서도 noteSvg가 d<8이면 머리를 검게 채우고, d===8이면 흰 속으로 그린다.)
+     · v13~v16의 micDurFromIoi·micFinalizeLast는 8과 2를 '분모 표기(1/8·1/2)'처럼 착각해서
+       짧은 음에 8(2분음표), 긴 음에 2(8분음표)를 반대로 돌려주고 있었다.
+       4분음표는 양쪽 셈에서 모두 4라서 테스트·렌더에서 잘 드러나지 않았다(잠복 11일).
+     · v17 수정: 짧은 음(dt<0.80박) → d=2(8분음표) · 보통 음 → d=4(4분음표) · 긴 음(dt≥1.80박) → d=8(2분음표),
+       micFinalizeLast도 micSetLastDur(8). 경계값(0.80·1.80·2.2)과 마이크 감지·튜너 경로는 그대로 둔다.
+   [경계값 — 1박(beatMs = 60000 / BPM) 기준 · v15 값 · 길이 값은 v17 인코딩]
+     · dt <  beatMs × 0.80        → 8분음표(d=2) : '짧은 음' — 반 박 안팎
+     ·      beatMs × 0.80 ~ 1.80  → 4분음표(d=4) : '보통 음' — 한 박 안팎에서 한 박 반 남짓
+     · dt ≥  beatMs × 1.80        → 2분음표(d=8) : '긴 음' — 두 박에 가깝게 끌 때
      왜 0.80·1.80·2.2인가 (v15 변경 이유):
        v13의 0.72·1.45·1.6은 '박자에 맞춰 정확히 친다'를 가정한 값이라, 기타를 한 음씩 '띵가딩'하며
        음 사이 숨 고르기·여운이 길어지는 실제 입력을 실제보다 길게 잡았다.
@@ -3737,14 +3749,17 @@ function micBeatMs(bpm){
  const b=(bpm>0&&isFinite(bpm))?bpm:MIC_DUR_DEFAULT_BPM;
  return 60000/b;
 }
-/* micDurFromIoi(dt,bpm,mode): IOI(ms)로 직전 음의 길이를 8·4·2분 중 하나로 정한다. mode!=='auto'면 항상 4(4분 고정, v12와 똑같다). */
+/* micDurFromIoi(dt,bpm,mode): IOI(ms)로 직전 음의 길이를 8분(2)·4분(4)·2분(8) 중 하나로 정한다.
+   ※ note.d는 16분음표 1칸=1 단위다 — 2=8분음표, 4=4분음표, 8=2분음표.
+     (v17: v13~v16에서는 2와 8을 반대로 돌려주던 버그를 고쳤다. 위 [v17] 설명 참고)
+   mode!=='auto'면 항상 4(4분 고정, v12와 똑같다). */
 function micDurFromIoi(dt,bpm,mode){
  if(mode!=='auto')return 4;            /* 4분 고정 — v12와 똑같이 동작 */
  if(!(dt>0)||!isFinite(dt))return 4;
  const beatMs=micBeatMs(bpm);
- if(dt<beatMs*MIC_DUR_SHORT)return 8;  /* 짧은 음: 0.80박 미만 */
- if(dt<beatMs*MIC_DUR_LONG)return 4;   /* 보통 음: 0.80박 이상 1.80박 미만 */
- return 2;                             /* 긴 음: 1.80박 이상 */
+ if(dt<beatMs*MIC_DUR_SHORT)return 2;  /* 짧은 음: 0.80박 미만 → 8분음표(d=2: 꼬리 1개/빔) */
+ if(dt<beatMs*MIC_DUR_LONG)return 4;   /* 보통 음: 0.80박 이상 1.80박 미만 → 4분음표(d=4) */
+ return 8;                             /* 긴 음: 1.80박 이상 → 2분음표(d=8: 빈 음표머리) */
 }
 /* micDurMode(): 지금 선택된 음 길이 모드 'auto' | 'fixed'. 컨트롤이 없으면 기존 동작(fixed). */
 function micDurMode(){const s=$('#micDurMode');return s&&s.value==='auto'?'auto':'fixed'}
@@ -3796,28 +3811,30 @@ function micLastValid(){
  if(!n||n!==micLastNote.note){micLastNote=null;return null}
  return micLastNote;
 }
-/* micSetLastDur(d): 마지막 마이크 음표의 길이를 d로 바꾼다(바뀔 때만 다시 그림). 성공하면 true. */
+/* micSetLastDur(d): 마지막 마이크 음표의 길이를 d로 바꾼다(바뀔 때만 다시 그림). 성공하면 true.
+   d는 note.d 인코딩(16분음표 1칸=1) — 예: 2=8분음표, 4=4분음표, 8=2분음표. */
 function micSetLastDur(d){
  const last=micLastValid();if(!last||last.note.p==null||last.note.d===d)return false;
  last.note.d=d;all();
  return true;
 }
-/* micFinalizeLast(now): 자동 모드에서 마지막 마이크 음이 시작(onset)부터 1.80박(v15) 이상 이어졌으면 2분으로 마감한다. */
+/* micFinalizeLast(now): 자동 모드에서 마지막 마이크 음이 시작(onset)부터 1.80박(v15) 이상 이어졌으면 2분음표(d=8)로 마감한다.
+   ※ v17: 예전에는 micSetLastDur(2)로 8분음표를 넣어 박자가 반대로 보였다 — 2분음표의 note.d는 8이다. */
 function micFinalizeLast(now){
  if(micDurMode()!=='auto'||now==null)return false;
  const last=micLastValid();if(!last||last.onset==null)return false;
- if(now-last.onset>=micBeatMs(S.bpm)*MIC_DUR_LONG)return micSetLastDur(2);
+ if(now-last.onset>=micBeatMs(S.bpm)*MIC_DUR_LONG)return micSetLastDur(8);
  return false;
 }
 /* micAutoTick(now): 마이크 프레임마다 불린다. 자동 모드에서 새 음 없이 beatMs×2.2(v15, 90 BPM 약 1.47초)이 지나면
-   마지막 음을 2분으로 마감한다(무음이 길게 이어지거나 한 음을 길게 끄는 경우). */
+   마지막 음을 2분음표(d=8)로 마감한다(무음이 길게 이어지거나 한 음을 길게 끄는 경우). */
 function micAutoTick(now){
  if(micDurMode()!=='auto'||now==null)return;
  const last=micLastValid();if(!last||last.onset==null)return;
  if(now-last.onset>=micBeatMs(S.bpm)*MIC_DUR_IDLE)micFinalizeLast(now);
 }
 /* micEnterWritten(m, now): 마이크로 받은 음을 넣는다. 키보드 입력과 같은 자리(선택한 음표 뒤, 선택이 없으면 맨 끝)에
-   insertNote로 끼워 넣고 새 음표를 선택한다. 새 음은 일단 4분음표(d=4).
+   insertNote로 끼워 넣고 새 음표를 선택한다. 새 음은 일단 4분음표(d=4, 16분음표 1칸=1 인코딩).
    · v13 자동 모드: now(현재 프레임 시각)가 오면 직전 마이크 음의 길이를 dt=now−prevOnset으로 먼저 정하고,
      이번 음은 다음 음이 올 때(또는 마감 때) 길이가 정해진다.
    · '직전 길이 갱신 + 새 음 삽입'이 snap() 한 번이라 되돌리기(↩) 한 번에 둘 다 되돌아간다. */
