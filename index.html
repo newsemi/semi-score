@@ -191,6 +191,15 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
 #tuner .hint{margin-top:4px;line-height:1.45}
 #score svg g.tfg{cursor:pointer}
 #score svg g.tfg:active text{fill:var(--acc)}
+/* ===== v18 추가: 🎸 TAB 단독 보기 · 멜로디+화음(자동 베이스·내성) ===== */
+.tabopt{gap:4px 6px}
+.tabopt[hidden]{display:none!important}
+.tabopt .seg{display:inline-flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;background:var(--card)}
+.tabopt .seg button{min-height:36px;padding:0 9px;font-size:13px;white-space:nowrap;border:0;border-radius:0;border-left:1px solid var(--ln);background:transparent;color:var(--fg)}
+.tabopt .seg button:first-child{border-left:0}
+.tabopt .seg button.on{background:var(--acc);color:var(--af);font-weight:700}
+.typing .tabopt{display:none!important}
+@media (max-width:420px){.tabopt{gap:4px}.tabopt .seg button{padding:0 6px;font-size:12.5px}.tabopt .hint{display:none}}
 /* 코드 시트 인쇄: SVG 안에 제목·정보가 이미 있으므로 상단 바(.hd)는 숨긴다(오선 악보 인쇄는 기존 그대로) */
 @media print{body.csmode .hd{display:none!important}body.csmode #msg{display:none!important}body.csmode #score svg rect.csh{fill:transparent!important}}
 </style></head><body>
@@ -236,6 +245,14 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
 <!-- 🎵 음표 탭: 빠른 토글 줄(오선 입력·건반·TAB·시간 입력) + 음 길이 줄 -->
 <div class="tabpane" data-pane="notes">
 <div class="row qrow"><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button><button id="kbTog" aria-pressed="false" aria-controls="kb" title="건반 펼치기/접기">🎹 건반</button><button id="tab" title="기타 TAB 악보 표시">🎸 TAB</button><button id="tmi" title="건반을 누른 시간만큼 음 길이 정하기">⏱ 시간 입력</button><button id="mic" aria-pressed="false" title="마이크로 기타·목소리 음높이를 받아 음표로 차례로 넣습니다 (길이: 4분 고정 또는 8·4·2분 자동)">🎤 마이크 입력</button><button id="tunerBtn" title="기타 튜너: 마이크로 줄의 음높이를 재어 cents(음정 편차)까지 보여 줍니다">🎸 튜너</button></div>
+<!-- v18: 🎸 TAB 옵션 줄 — TAB을 켰을 때만 보인다. [오선+TAB | TAB만] 보기 방식과 [끔 | 베이스+화음 | 아르페지오] 자동 반주를 고른다.
+     TAB 버튼 한 줄(#tab)을 길게 늘리지 않아 모바일에서도 음표 탭 도구 줄이 깨지지 않는다. -->
+<div class="row tabopt" id="tabopt" hidden>
+ <span class="hint">보기</span>
+ <span class="seg" id="tabv" role="group" aria-label="TAB 보기 방식"><button type="button" data-tv="both" class="on">오선+TAB</button><button type="button" data-tv="only">TAB만</button></span>
+ <span class="hint">반주</span>
+ <span class="seg" id="tabh" role="group" aria-label="TAB 자동 반주"><button type="button" data-ta="off" class="on" title="멜로디 숫자만 표시합니다">끔</button><button type="button" data-ta="block" title="강박·코드 변경 박에 베이스와 내성 화음을 멜로디 아래에 함께 놓습니다">베이스+화음</button><button type="button" data-ta="arp" title="로망스풍 아르페지오 — 코드 베이스와 윗줄 화음음을 박마다 번갈아 채웁니다">아르페지오</button></span>
+</div>
 <!-- 🎤 마이크 입력 상태 줄: #mic(🎤 마이크 입력)을 켰을 때만 보인다 -->
 <div class="row" id="micp" hidden>
  <span id="micLive" aria-live="polite">마이크를 켜는 중…</span>
@@ -374,6 +391,9 @@ if(S.mode!=='chord')S.mode='staff';
 if(!S.cs||!Array.isArray(S.cs.m))S.cs={m:[]};
 else S.cs.m=csCleanMeasures(S.cs.m);
 if(typeof S.cs.staff!=='boolean')S.cs.staff=true; /* v8: 🎼 오선지 배경 토글 기본값 켜짐(옛 저장 데이터에는 없음). 저장된 false는 그대로 유지 */
+/* v18: TAB 보기 방식(S.tabOnly: false=오선+TAB, true=TAB만)과 TAB 반주(S.tabAcc: 'off'=끔 · 'block'=베이스+화음(강박) · 'arp'=아르페지오(로망스풍)) 기본값.
+   옛 저장 파일에는 없으므로 없거나 모르는 값이면 'off' — 기존과 똑같이 '오선+TAB · 반주 없음'으로 열린다. */
+if(typeof S.tabOnly!=='boolean')S.tabOnly=false;if(!['off','block','arp'].includes(S.tabAcc))S.tabAcc='off';
 /* ===== 임시 필드 정리 · JSON 저장 도우미 =====
    쉼표 토글(음표→쉼표→다시 음표)을 위해 음표 객체에만 잠깐 붙여 두는 복원용 임시 필드입니다.
      · _rp  : 쉼표로 바꾸기 직전의 음높이(MIDI 번호) — '쉼표' 버튼을 다시 누르면 이 값으로 음표 복구
@@ -525,6 +545,9 @@ function stems(g){/* 음표를 다 배치한 뒤, 자리표시(<!--S번호-->)�
  · 기타는 악보보다 한 옥타브 낮게 울리므로 음높이에서 12를 뺀 값으로 프렛을 계산한다. 표준 튜닝(E A D G B E) 기준.
  · 손가락 번호(1 검지·2 중지·3 약지·4 소지)는 가능한 만큼 추정해 TAB 아래에 작게 표시한다.
  · TAB 숫자를 탭하면 같은 음을 내는 다른 (줄, 프렛) 자리로 한 바퀴 돌려 고를 수 있다(n.tf에 수동 지정 저장). */
+let TG=8,TFS=13;/* v18: TAB 줄 간격(TG)과 프렛 글자 크기(TFS) — 기본 '오선+TAB'은 8px·13px, 'TAB만'은 12px·17px로 render()가 모드에 따라 바꾼다 */
+let AC=[],AC_ctx={};/* v18: 자동 화음(베이스·내성) 결과 — AC[i]=[{s,f,role:'bass'|'chord'}] (render()가 비우고 음표마다 accompAt이 채운다) / AC_ctx: 한 render 안에서 같은 음표를 두 번 계산하지 않는 기억 */
+const tabTopY=b=>(S.tab&&S.tabOnly)?b-42:b+TT;/* v18: 그 줄의 TAB 첫 줄(1번줄) y좌표 — 'TAB만' 보기는 오선 자리를 비워 더 위에서 시작한다 */
 const OPEN=[64,59,55,50,45,40],MAXF=20,TH=82;let TT=52;/* OPEN: 1번줄(가장 높은 줄)~6번줄의 빈 줄 소리 높이(작성 음높이 기준, 실제 울림은 -12) / MAXF: 최대 프렛(0~20) / TT: 오선 맨 아랫줄에서 TAB 첫 줄까지 거리 / TH: TAB이 차지하는 높이 */
 let TB=[];/* TB[i]: i번 음표의 최종 운지 [{s:줄(0=1번줄), f:프렛, g:손가락}] */
 
@@ -690,18 +713,240 @@ function tfNext(i){/* 선택한 음표의 운지를 같은 음을 내는 다음 
    수동 운지는 '그 음높이·그 카포에서 고른 (줄, 프렛)'이므로 음높이나 카포가 바뀌면 더 이상 맞지 않는다.
    (그대로 두면 나중에 카포가 우연히 같은 값이 됐을 때 옛 수동 운지가 되살아나는 문제가 있다) */
 function clearTabOverrides(){S.notes.forEach(n=>{if(n)delete n.tf})}
-const tabStaff=(b,xe)=>{let t='';for(let j=0;j<6;j++)t+=`<line x1="${L}" x2="${xe}" y1="${b+TT+j*8}" y2="${b+TT+j*8}" stroke="currentColor" stroke-width="1" opacity=".6"/>`;/* TAB 6줄 + 왼쪽 'TAB' 글자 */
- return t+['T','A','B'].map((ch,j)=>`<text x="${L+14}" y="${b+TT+11+j*13}" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">${ch}</text>`).join('')};
-function tabSvg(i,cx,b){/* i번 음표의 프렛 숫자와 손가락 번호를 그림. b: 그 줄 오선의 맨 아랫줄 y */
- const t=TB[i];if(!t)return `<text x="${cx}" y="${b+TT+24}" text-anchor="middle" font-size="13" fill="var(--mut)">?</text>`;/* 칠 수 없는 음 */
+/* ===== v18: 자동 화음(베이스·내성) — TAB '멜로디+화음' 모드 =====
+   · 멜로디 음표(S.notes)와 코드 이름은 건드리지 않고, 그릴 때마다 지금의 멜로디·코드·카포(S.cp)에서
+     '함께 칠 수 있는' 베이스·내성 화음 자리를 새로 계산한다. 그래서 조옮김·카포를 바꾸면 자동으로 다시 계산된다.
+   · 규칙
+       1) 코드가 바뀌는 음표(n.c) 또는 강박(1·3박: 박 번호가 짝수)에서만 함께 채운다.
+       2) 멜로디보다 낮은 줄에만 둔다(줄 번호 s: 0=1번줄 … 5=6번줄 → s > 멜로디에서 가장 큰 s).
+       3) 같은 줄을 두 번 쓰지 않는다(멜로디·베이스·내성 모두 줄이 서로 다름).
+       4) 눌러야 하는 프렛(1~20)들의 최대−최소 차이는 4 이하 — 한 손으로 잡을 수 있는 범위.
+       5) 개방현(0프렛)을 우선하고, 코드 모양(CHORD_SHAPES)에 맞는 자리를 우선한다.
+   · 결과: AC[i] = [{s, f, role:'bass'|'chord'}, ...] (베이스 1개 + 내성 0~2개) */
+const CHORD_IV={maj:[0,4,7],min:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10],sus2:[0,2,7],sus4:[0,5,7],add9:[0,4,7,2],dim:[0,3,6],aug:[0,4,8]};/* 코드 종류별 근음에서의 반음 간격(구성음) */
+function spanOk(fs){/* 눌러야 하는 프렛(0 초과)만 골라 최대−최소 차가 4 이하인지(개방현 0은 손을 안 눌러도 되므로 빼고 센다) */const q=fs.filter(f=>f>0);if(!q.length)return true;return Math.max(...q)-Math.min(...q)<=4}
+function chordTonesAt(name,capo){/* 코드 이름 → {root:근음 피치클래스, pcs:구성음 피치클래스 배열, shape:코드 모양}. 읽을 수 없으면 null */
+ const pc=parseChordName(name);if(!pc)return null;
+ const iv=CHORD_IV[pc.quality]||CHORD_IV.maj;
+ return{root:pc.root,pcs:iv.map(v=>(pc.root+v)%12),shape:shapeOfChord(name,capo)};
+}
+function fingerAt(pc,capo){/* 피치클래스 pc(실제 소리 기준, 0=C)를 내는 (줄, 프렛) 후보들 — OPEN+카포+프렛의 12로 나눈 나머지가 pc인 자리 */
+ const out=[];for(let s=0;s<6;s++){let f=((pc-(OPEN[s]+capo))%12+12)%12;for(;f<=MAXF;f+=12)out.push({s,f})}return out;
+}
+function accompForNote(i,name){/* i번 멜로디 음표에 함께 칠 베이스·내성 화음 자리를 고른다. 없으면 null */
+ const tb=TB[i],n=S.notes[i];if(!tb||!tb.length||!n||n.p==null)return null;
+ const ct=chordTonesAt(name,S.cp||0);if(!ct)return null;
+ const melS=tb.map(h=>h.s),mMax=Math.max(...melS);/* 멜로디가 쓰는 가장 낮은 줄(줄 번호가 가장 큰 줄) */
+ const free=[];for(let s=mMax+1;s<6;s++)free.push(s);if(!free.length)return null;/* 멜로디보다 낮은 줄이 없으면(6번줄 멜로디) 화음 불가 */
+ const mf=tb.map(h=>h.f).filter(f=>f>0);/* 멜로디의 누르는 프렛들 */
+ /* ① 베이스: 코드 근음을 멜로디보다 낮은 줄에서 고른다 */
+ let bass=null,bc=Infinity;
+ fingerAt(ct.root,S.cp||0).forEach(c=>{
+  if(c.s<=mMax||c.s<3)return;/* 멜로디보다 낮은 줄만 + 베이스는 4·5·6번줄(줄 번호 3 이상)에서만 — 높은 줄의 개방현을 베이스로 잡지 않는다 */
+  if(!spanOk([...mf,c.f]))return;/* 멜로디와 합쳐 프렛 폭 4 이하 */
+  let cost=c.f*.32+(c.f>4?(c.f-4)*.5:0)+[0,0,0,1.2,.25,0][c.s];/* 줄 선호: 6번(5) 0 · 5번(4) .25 · 4번(3) 1.2 — 베이스는 낮은 두 줄이 기본 */
+  if(c.f===0)cost-=1.3;/* 개방현 우선 */
+  if(ct.shape&&ct.shape.frets[c.s]===c.f)cost-=1.0;/* 코드 모양과 같은 자리 우선 */
+  if(cost<bc){bc=cost;bass=c}
+ });
+ if(!bass)return null;
+ const out=[{s:bass.s,f:bass.f,role:'bass'}];
+ /* ② 내성 화음(0~2개): 멜로디와 베이스 '사이' 줄(멜로디보다 낮고 베이스보다는 높은 줄)에서 코드 구성음을 고른다 */
+ const usedPc=new Set([ct.root]),inner=[],cand=[];
+ for(const s of free){if(s>=bass.s)continue;/* 베이스 줄·그보다 낮은 줄은 쓰지 않는다(베이스가 진짜 가장 낮은 음이 되도록) */
+  for(let f=0;f<=MAXF;f++){
+   const pc=(OPEN[s]+(S.cp||0)+f)%12;if(!ct.pcs.includes(pc))continue;
+   if(!spanOk([...mf,bass.f,f]))continue;/* 멜로디·베이스·이 후보를 합쳐 프렛 폭 4 이하 */
+   let cost=f*.3+(f>4?(f-4)*.55:0)+[.5,.25,.05,0,.15,.6][s];
+   if(f===0)cost-=1.0;/* 개방현 우선 */
+   if(ct.shape&&ct.shape.frets[s]===f)cost-=1.15;/* 코드 모양 자리 우선 */
+   if(usedPc.has(pc))cost+=1.8;/* 베이스·이미 고른 음과 같은 음이름(중복)은 뒤로 — 3도 등 다른 구성음을 우선 */
+   cand.push({s,f,pc,cost});
+  }}
+ cand.sort((a,b)=>a.cost-b.cost);
+ for(const c of cand){if(inner.length>=2)break;if(inner.some(h=>h.s===c.s))continue;if(!spanOk([...mf,bass.f,...inner.map(h=>h.f),c.f]))continue;
+  inner.push(c);usedPc.add(c.pc)}
+ inner.forEach(c=>out.push({s:c.s,f:c.f,role:'chord'}));
+ return out;
+}
+function accompAt(i){/* render 중 tabSvg가 부르는 입구: 그 음표에 함께 채울 화음이 있으면 AC[i]에 넣고 돌려준다.
+   강박(1·3박) 또는 코드가 바뀌는 첫 박(onBeat)에만 화음을 놓는다. 코드는 그 음표까지의 가장 가까운 앞쪽 n.c. */
+ if(!(S.tab&&S.tabAcc==='block')||!S.notes[i]||S.notes[i].p==null||!P[i])return null;
+ if(AC_ctx[i]!==undefined)return AC_ctx[i];
+ let name=null;for(let j=i;j>=0;j--){if(S.notes[j]&&S.notes[j].c){name=S.notes[j].c;break}}
+ let res=null;
+ if(name){
+  const beat=beatLen(P[i].ts||S.ts),a=P[i].a,onBeat=a%beat===0,strong=onBeat&&(Math.floor(a/beat)%2===0);/* 강박: 1·3박(박 번호 0·2…) */
+  if(onBeat&&(strong||!!S.notes[i].c))res=accompForNote(i,name);/* 강박 또는 코드가 바뀌는 첫 박 */
+ }
+ AC_ctx[i]=res;if(res)AC[i]=res;return res;
+}
+/* ===== v18: 아르페지오(로망스풍) 자동 반주 — TAB 반주 '아르페지오'(S.tabAcc==='arp') =====
+   · 멜로디(주로 1번줄 고음)는 그대로 두고, 마디의 박자 슬롯(한 박 = beatLen, 16분음표 단위)마다
+     현재 코드의 베이스(4~6번줄 근음)와 윗줄 화음음(3번→2번→3번… 번갈아)을 연한 숫자로 채운다.
+   · 예) 3/4 Em 마디에 1번줄 7-7-7(〈로망스〉 도입부):
+       1박: 6번줄 개방현 0(베이스 E) + 멜로디 1번줄 7
+       2박: 3번줄 개방현 0(G)        + 멜로디 1번줄 7
+       3박: 2번줄 개방현 0(B)        + 멜로디 1번줄 7
+     → 눌러야 하는 프렛은 멜로디 7 하나뿐(개방현 0은 폭 계산에서 제외) — 한 손으로 그대로 잡히는 모양.
+   · 지키는 규칙(블록 화음과 동일)
+       - 멜로디보다 낮은 줄에만 둔다(그 순간 멜로디가 쓰는 가장 낮은 줄 번호보다 큰 줄).
+       - 같은 줄을 두 번 쓰지 않는다(멜로디 줄·베이스 줄과 겹치지 않음).
+       - 한 슬롯에서 함께 울리는 눌러야 하는 프렛(0 초과)들의 최대−최소 차 ≤ 4(개방현 0은 제외).
+       - 개방현·코드 모양(CHORD_SHAPES) 자리를 우선한다.
+   · 코드가 마디 중간에 바뀌면(예: 4/4에서 3박에 G) 그 박에서 새 코드의 베이스·윗줄 음을 다시 고른다.
+   · 결과 ARP: [{m:마디 번호, t:마디 안 16분음표 위치, x:가로 좌표, r:줄 번호, notes:[{s,f,role:'bass'|'arp'}]}] */
+let ARP=[];/* 이번 render에서 계산한 아르페지오 반주 사건들(arpPlan이 채우고 arpSvg가 그린다) */
+const ARP_UPPER_ORDER=[2,1,3,4];/* 윗줄(줄 번호) 선호 순서: 3번줄 → 2번줄 → 4번줄 → 5번줄. 로망스처럼 3·2번줄 개방현을 먼저 쓴다 */
+function arpUpperFor(name,mMax,bassS,slotFrets,turn){/* 슬롯 하나의 윗줄 화음음 하나를 고른다.
+   name: 지금 코드 이름 / mMax: 그 슬롯 멜로디가 쓰는 가장 낮은 줄 번호 / bassS: 베이스 줄 번호
+   slotFrets: 그 슬롯에서 함께 울리는 눌러야 하는 프렛들(멜로디+베이스, 폭 검사용) / turn: 몇 번째 윗음인지(0부터)
+   돌려주기: {s,f} 또는 null */
+ const ct=chordTonesAt(name,S.cp||0);if(!ct)return null;
+ const order=(turn%2===0)?ARP_UPPER_ORDER:[1,2,3,4];/* 짝수 차례: 3번줄 먼저 / 홀수 차례: 2번줄 먼저 */
+ for(const s of order){
+  if(s<=mMax||s>=bassS)continue;/* 멜로디보다 낮은 줄 & 베이스보다 높은 줄만 */
+  let best=null,bc=Infinity;
+  for(let f=0;f<=MAXF;f++){
+   if(!ct.pcs.includes((OPEN[s]+(S.cp||0)+f)%12))continue;/* 코드 구성음만 */
+   if(!spanOk([...slotFrets,f]))continue;/* 손 모양 폭 4 이하(개방현 0은 제외) */
+   let cost=f*.22+(f>4?(f-4)*.45:0);/* 높은 프렛 불리 */
+   if(f===0)cost-=1.05;/* 개방현 우선 */
+   if(ct.shape&&ct.shape.frets[s]===f)cost-=1.2;/* 코드 모양 자리 우선 */
+   if(cost<bc){bc=cost;best={s,f}}
+  }
+  if(best)return best;/* 선호 순서에서 처음으로 가능한 줄의 최적 자리를 쓴다 */
+ }
+ return null;
+}
+function arpBassFor(name,slotFrets,mMax){/* 슬롯의 베이스(4·5·6번줄 근음) 고르기 — 블록 화음과 같은 기준(낮은 두 줄·개방현·코드 모양 우선) */
+ const ct=chordTonesAt(name,S.cp||0);if(!ct)return null;
+ let best=null,bc=Infinity;
+ fingerAt(ct.root,S.cp||0).forEach(c=>{
+  if(c.s<=mMax||c.s<3)return;/* 멜로디보다 낮은 줄 + 4번줄 이하 */
+  if(!spanOk([...slotFrets,c.f]))return;
+  let cost=[0,0,0,1.2,.25,0][c.s]+c.f*.32+(c.f>4?(c.f-4)*.5:0);
+  if(c.f===0)cost-=1.3;/* 개방현 우선 */
+  if(ct.shape&&ct.shape.frets[c.s]===c.f)cost-=1.0;/* 코드 모양 자리 우선 */
+  if(cost<bc){bc=cost;best=c}
+ });
+ return best?{s:best.s,f:best.f}:null;
+}
+function arpX(M,t,a0){/* 마디 M 안 16분음표 위치 t(마디 시작 기준)의 가로 좌표.
+   그 자리에 시작하는 멜로디 음표가 있으면 그 음표의 중심(cx), 긴 음표 중간이면 앞 음표와 다음 음표 사이를 비례로 잇는다. */
+ const N=S.notes;
+ for(let i=M.lo;i<=M.hi;i++){
+  const a=P[i].a-a0,d=N[i].d;
+  if(a===t)return P[i].cx;
+  if(a<t&&t<a+d){const nx=(i<M.hi&&P[i+1])?P[i+1].cx:P[i].x1-4;return P[i].cx+(nx-P[i].cx)*((t-a)/d)}
+ }
+ return P[M.hi]?P[M.hi].x1-4:60;
+}
+function arpPlan(){/* 악보 전체의 아르페지오 반주 사건(ARP)을 만든다. 마디마다 박자 슬롯을 돌며 베이스·윗줄 음을 고른다. */
+ const out=[],N=S.notes;if(!N.length)return out;
+ const M=[];/* 마디 묶음: {m,lo,hi,r,ts,a0} (a0: 그 마디 첫 음표의 마디 안 위치 — 못갖춘마디 보정 포함) */
+ N.forEach((n,i)=>{if(!P[i])return;const mm=P[i].m;let q=M[M.length-1];if(!q||q.m!==mm){q={m:mm,lo:i,hi:i,r:P[i].r,ts:P[i].ts||S.ts,a0:P[i].a};M.push(q)}q.hi=i});
+ /* 마디 q의 슬롯 위치 t(0부터)에 유효한 코드 이름: 그 마디에서 t 이하에 적힌 마지막 n.c, 없으면 앞 마디들에서 이어지는 마지막 n.c */
+ const chordAt=(q,t)=>{let c=null;
+  for(let i=q.lo;i<=q.hi;i++){if(P[i].a-q.a0>t)break;if(N[i].c)c=N[i].c}
+  if(!c){for(let i=q.lo-1;i>=0;i--){if(N[i]&&N[i].c){c=N[i].c;break}}}
+  return c};
+ M.forEach(q=>{
+  const beat=beatLen(q.ts);let len=0;for(let i=q.lo;i<=q.hi;i++)len+=N[i].d;/* 이 마디 음표 길이 합(16분음표 단위) */
+  let prevChord=null,bassS=null,bassF=0,uCount=0;
+  for(let t=0;t<len;t+=beat){
+   const ch=chordAt(q,t);if(!ch){prevChord=null;bassS=null;continue}
+   /* 이 슬롯에 울리는 멜로디 음표(그 자리에 시작하거나 길게 이어지는 음) 찾기 */
+   let mi=-1;for(let i=q.lo;i<=q.hi;i++){const a=P[i].a-q.a0,d=N[i].d;if(a<=t&&t<a+d){mi=i;break}}
+   const mn=mi>=0?N[mi]:null,mtb=(mn&&mn.p!=null)?TB[mi]:null;
+   if(mn&&mn.p!=null&&!mtb){prevChord=ch;continue}/* 멜로디를 칠 수 없는 음이면 이 자리는 건너뜀 */
+   const mMax=mtb?Math.max(...mtb.map(h=>h.s)):0;/* 멜로디가 쓰는 가장 낮은 줄(멜로디가 쉬는 자리면 0 → 1번줄보다 낮은 줄 모두 허용) */
+   const melFrets=mtb?mtb.map(h=>h.f).filter(f=>f>0):[];/* 그 슬롯 멜로디의 눌러야 하는 프렛들 */
+   const notes=[];
+   const changed=(ch!==prevChord)||(t===0);/* 마디 첫 박이거나 코드가 바뀐 박 → 베이스 */
+   if(changed){
+    const b=arpBassFor(ch,melFrets,mMax);
+    if(b){notes.push({s:b.s,f:b.f,role:'bass'});bassS=b.s;bassF=b.f}else bassS=null;
+    uCount=0;/* 코드가 바뀌면 윗줄 차례(3번→2번…)를 처음부터 다시 시작 */
+   }
+   if(t>0&&bassS!=null){/* 첫 박을 뺀 나머지 박에는 윗줄 화음음 하나 — 3번·2번줄을 번갈아 */
+    const slotFrets=spanOk([...melFrets,bassF])?[...melFrets,bassF]:melFrets;/* 베이스와 함께 잡을 수 있으면 베이스 프렛도 폭 계산에 포함 */
+    const u=arpUpperFor(ch,mMax,bassS,slotFrets,uCount);
+    if(u){notes.push({s:u.s,f:u.f,role:'arp'});uCount++}
+   }
+   if(notes.length)out.push({m:q.m,t,x:arpX(q,t,q.a0),r:(mi>=0?P[mi].r:q.r),notes});/* v18: 줄(행)은 그 박에 울리는 멜로디 음표의 행 — 마디가 줄바꿈으로 나뉘어도 반주가 같은 줄에 놓인다 */
+   prevChord=ch;
+  }
+ });
+ return out;
+}
+function arpSvg(){/* ARP 사건들을 SVG로 그린다 — 블록 화음과 같은 연한 색·작은 글씨(g.tfa), 탭 선택에 끼어들지 않도록 pointer-events 없음 */
+ let s='';
+ ARP.forEach(ev=>{const y0=tabTopY(ev.r*RH+88);let g='';
+  ev.notes.forEach(a=>{const ty=y0+a.s*TG+TFS*.35,fs=a.role==='bass'?TFS*.82:TFS*.74;
+   g+=`<g class="tfa" data-role="${a.role}" pointer-events="none"><text x="${ev.x}" y="${ty}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="600" fill="var(--mut)" opacity="${a.role==='bass'?.78:.66}" stroke="var(--card)" stroke-width="2.2" paint-order="stroke">${a.f}</text></g>`});
+  if(g)s+=`<g class="tarp" data-m="${ev.m}" data-t="${ev.t}">${g}</g>`;
+ });
+ return s;
+}
+const tabStaff=(b,xe)=>{/* v18: TAB 6줄 + 왼쪽 'TAB' 글자 — 모드에 따라 줄 간격(TG)과 시작 높이(tabTopY)가 달라진다 */
+ let t='';const y0=tabTopY(b),h=5*TG;
+ for(let j=0;j<6;j++)t+=`<line x1="${L}" x2="${xe}" y1="${y0+j*TG}" y2="${y0+j*TG}" stroke="currentColor" stroke-width="1" opacity=".6"/>`;
+ const cy=y0+h/2;/* 'TAB' 세 글자를 TAB 줄 전체 높이 가운데에 세로로 쌓는다 */
+ return t+['T','A','B'].map((ch,j)=>`<text x="${L+14}" y="${cy-9+j*13}" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">${ch}</text>`).join('')};
+function tabSvg(i,cx,b){/* i번 음표의 프렛 숫자와 손가락 번호를 그림. b: 그 줄 기준선(오선 맨 아랫줄) y.
+   v18: 모드별 줄 간격(TG)·글자 크기(TFS)를 쓰고, TAB 반주가 '베이스+화음'(S.tabAcc==='block')이면 코드 근음(베이스)과 내성 화음을
+   연한 색·작은 글씨로 함께 그린다. 숫자 탭 순환(tfNext)은 진한 멜로디 숫자(g.tfg)에서만 동작한다. */
+ const t=TB[i],y0=tabTopY(b);
+ if(!t)return `<text x="${cx}" y="${y0+2*TG+TFS*.8}" text-anchor="middle" font-size="${TFS}" fill="var(--mut)">?</text>`;/* 칠 수 없는 음 */
  let s='';const fg=[];
  /* v9: 프렛 숫자를 <g class="tfg" data-tf="i">로 감싸 탭하면 운지 순환(tfNext)을 부른다.
-    글자만으로는 손가락으로 누르기 작으므로 뒤에 투명한 22×17px 사각형(rect)을 깔아 터치 영역을 넓혔다. */
- t.forEach(h=>{const ty=b+TT+h.s*8+4.5;
-  s+=`<g class="tfg" data-tf="${i}"><rect x="${cx-11}" y="${ty-10}" width="22" height="17" fill="transparent"/><text x="${cx}" y="${ty}" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor" stroke="var(--card)" stroke-width="3" paint-order="stroke">${h.f}</text></g>`;
+    글자만으로는 손가락으로 누르기 작으므로 뒤에 투명한 사각형(rect)을 깔아 터치 영역을 넓혔다(크기는 글자 크기에 비례). */
+ t.forEach(h=>{const ty=y0+h.s*TG+TFS*.35,rw=TFS*.85,rh=TFS*1.35;
+  s+=`<g class="tfg" data-tf="${i}"><rect x="${cx-rw}" y="${ty-TFS*.8}" width="${rw*2}" height="${rh}" fill="transparent"/><text x="${cx}" y="${ty}" text-anchor="middle" font-size="${TFS}" font-weight="700" fill="currentColor" stroke="var(--card)" stroke-width="3" paint-order="stroke">${h.f}</text></g>`;
   if(h.g>0)fg.push([h.s,h.g])});
- if(fg.length)s+=`<text x="${cx}" y="${b+TT+58}" text-anchor="middle" font-size="10" fill="var(--mut)">${fg.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join(' ')}</text>`;/* 손가락 번호는 TAB 바로 아래 작게 */
+ /* v18: 자동 채워진 베이스·화음 — 진한 멜로디 숫자와 구분되도록 var(--mut)·작은 크기·연하게.
+    탭해도 멜로디 운지 순환(g.tfg)에 끼어들지 않도록 pointer-events="none"으로 두어 아래 음표 선택으로 넘긴다. */
+ const ac=(S.tab&&S.tabAcc==='block'&&P[i])?accompAt(i):null;
+ if(ac)ac.forEach(a=>{const ty=y0+a.s*TG+TFS*.35,fs=a.role==='bass'?TFS*.82:TFS*.74;
+  s+=`<g class="tfa" data-ta="${i}" data-role="${a.role}" pointer-events="none"><text x="${cx}" y="${ty}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="600" fill="var(--mut)" opacity="${a.role==='bass'?.78:.66}" stroke="var(--card)" stroke-width="2.2" paint-order="stroke">${a.f}</text></g>`});
+ if(fg.length)s+=`<text x="${cx}" y="${(S.tab&&S.tabOnly)?y0-6:y0+5*TG+18}" text-anchor="middle" font-size="10" fill="var(--mut)">${fg.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join(' ')}</text>`;/* 손가락 번호: 오선+TAB은 TAB 아래, TAB만은 줄 위 */
  return s}
+/* tabRhythmSvg(): v18 — TAB 단독 보기에서 숫자 아래에 박자(기둥·빔·꼬리·점)를 그린다.
+   오선의 stems()와 같은 규칙(joined()·autoJ())으로 빔을 묶되, 머리가 없으므로 모든 기둥을 아래로 내린다.
+   P[i].cx(가로 위치)·P[i].r(줄 번호)·S.notes[i].d(16분음표 단위 길이)를 사용한다. */
+function tabRhythmSvg(){
+ const N=S.notes,c='currentColor',out=[];let i=0;
+ const yb=r=>r*RH+88+19;/* 그 줄 TAB 맨 아랫줄(B+18) 바로 아래에서 기둥이 시작 */
+ while(i<N.length){
+  const n=N[i];
+  if(n.p==null||n.d>=16||!P[i]){i++;continue}/* 쉼표·온음표(16)는 기둥 없음 */
+  let j=i;while(joined(j+1))j++;
+  const G=[];for(let k=i;k<=j;k++)G.push(k);
+  if(G.length===1){
+   const x=P[i].cx+TFS*.5,y0=yb(P[i].r),len=20,ty=y0+len;
+   let t=`<line x1="${x}" x2="${x}" y1="${y0}" y2="${ty}" stroke="${c}" stroke-width="1.6"/>`;
+   /* 꼬리 개수: 16분음표(d=1)=2개, 8분·점8분(d=2·3)=1개 — 꼬리는 14px만 내려 가사와 겹치지 않게 */
+   for(let f=0,fl=n.d===1?2:(n.d===2||n.d===3)?1:0;f<fl;f++)t+=`<path d="M${x} ${ty-f*6}c1 6 7 8 6 14" fill="none" stroke="${c}" stroke-width="1.8"/>`;
+   if(n.d===3||n.d===6||n.d===12)t+=`<circle cx="${x+5}" cy="${ty-4}" r="1.9" fill="${c}"/>`;/* 점음표 */
+   out.push(t);
+  }else{
+   const xs=G.map(k=>P[k].cx+TFS*.5),y0=G.map(k=>yb(P[k].r));
+   const x1=xs[0],x2=xs[xs.length-1];
+   /* 빔 높이: 기둥이 가장 짧아지는 음표도 최소 20px(16분음표는 26px)가 되도록 빔 전체를 아래로 맞춘다 */
+   const beam=Math.max(...G.map((k,m)=>y0[m]+(N[G[m]].d===1?26:20)));
+   G.forEach((k,m)=>{out.push(`<line x1="${xs[m]}" x2="${xs[m]}" y1="${y0[m]}" y2="${beam}" stroke="${c}" stroke-width="1.6"/>`)});
+   let b=`<line x1="${x1}" y1="${beam}" x2="${x2}" y2="${beam}" stroke="${c}" stroke-width="4.4"/>`;/* 첫째 빔(8분 이하 공통) */
+   for(let m=0;m<G.length;m++){if(N[G[m]].d!==1)continue;/* 둘째 빔은 16분음표에만 */
+    let e=m;while(e+1<G.length&&N[G[e+1]].d===1)e++;
+    let xa=xs[m],xb=xs[e];if(e===m){if(m===G.length-1)xa-=9;else xb+=9}
+    b+=`<line x1="${xa}" y1="${beam+6.5}" x2="${xb}" y2="${beam+6.5}" stroke="${c}" stroke-width="3.4"/>`;m=e}
+   out.push(b);
+  }
+  i=j+1;
+ }
+ return out.length?`<g class="trh">${out.join('')}</g>`:'';
+}
 function chordTxt(s){/* 코드 이름을 그릴 글자 조각으로 만든다. 7·9·4 같은 숫자(7b9, (b5) 같은 덧붙임 포함)는 작게 위로 올려 그린다 */
  const m=/^([A-G][#b♯♭]?)(.*)$/.exec(s);if(!m)return esc(s);/* 코드 모양이 아니면 그대로 */
  const parts=m[2].split(/(\d+(?:[#b♯♭]\d+)*|\([^)]*\))/);let o=esc(m[1]),up=false;/* parts의 홀수 번째가 작게 올릴 조각, up: 직전 조각이 올라가 있었는지 */
@@ -736,10 +981,25 @@ if(d===3||d===6||d===12)s+=`<circle cx="${cx+10}" cy="${Bb-22}" r="1.9" fill="${
 /* tsSvg(ts,x,B0): 마디 중간에서 바뀐 새 박자표 숫자(분자/분모)를 x를 중심으로, 그 줄 맨 아랫줄 y(=B0)에 맞춰 SVG로 그린다.
  · 곡 첫머리 박자표와 같은 높이(분자 B0-21, 분모 B0-1)에 22px 굵은 글씨로 쓴다.
  · g.mts(data-ts)로 묶어 두어 다른 글자·음표와 구별하기 쉽게 했다. */
-function tsSvg(ts,x,B0){const[a,b]=String(ts||S.ts).split('/');return `<g class="mts" data-ts="${esc(ts)}"><text x="${x}" y="${B0-21}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(a)}</text><text x="${x}" y="${B0-1}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(b)}</text></g>`}
-function render(){if(S.mode==='chord'){renderChordSheet();return}/* v7: 코드 시트 모드이면 코드 시트를 그린다 */if(!expW)STR=null;else if(!STR){STR=[];render();/* 1차 배치로 줄마다 끝 위치를 알아낸 뒤 */const mx=Math.max(...LE.map(v=>v||0));STR=LE.map((e,k)=>!LC[k]||!e||(k===LE.length-1&&e<.7*mx)?0:(mx-e)/LC[k])/* 짧은 줄은 음표 사이를 조금씩 넓혀 가장 긴 줄에 맞춤(마지막 줄이 훨씬 짧으면 그대로 둠) */}const W=expW||Math.max(300,$('#score').clientWidth),U=/* 한 마디 길이(16분음표 개수): 분자×16÷분모. 예) 6/8 → 12 */tsLen(S.ts),B=r=>r*RH+88,c='currentColor';
-const bar=(x,r)=>`<line x1="${x}" x2="${x}" y1="${B(r)-40}" y2="${B(r)}" stroke="${c}" stroke-width="1.6"/>${S.tab?`<line x1="${x}" x2="${x}" y1="${B(r)+TT}" y2="${B(r)+TT+40}" stroke="${c}" stroke-width="1.6"/>`:''}`;
-const kk=Math.abs(S.key||0),kw=kk*9;SPL=spell();selY=-1;NI=[];NI2=[];P=[];HY=[];TB=S.tab?fingering():[];if(ed>=S.notes.length||sel<0)ed=-1;/* 범위 끝이 사라졌으면 해제 */RH=150+((S.nv||1)-1)*18+(S.tab?(S.lp==='t'?TH:TH-22):0);/* TAB을 켜면 줄 간격을 넓힘(가사를 음표 아래에 두면 조금 덜 필요) */TT=34+(S.tab&&S.lp!=='t'?(S.nv||1)*18:0);/* TAB 첫 줄 위치: 가사가 음표 아래(기본)면 가사 줄 수만큼 더 내려감 */let g='',r=0,x=84+kw,acc=0,mi=0,fy=-1,lim=U,curTs=S.ts,firstTs=S.ts,mLen=U,mFirst=0,plan=expW?layoutMeasures(W,kw):null,ends=[],cnt=[],RP=[];/* plan: 내보내기 때만 마디 단위로 줄을 나눈 배치표 *//* lim: 지금 마디의 길이. 첫 마디만 못갖춘마디 길이(S.pick), 이후는 그 마디 박자(curTs)의 길이(mLen) *//* curTs: 지금 마디에 적용 중인 박자(마디 첫 음표의 n.ts로 바뀜) / firstTs: 첫 마디 박자(첫 줄 박자표에 그림) / mFirst: 지금 마디의 첫 음표 번호 *//* fy: 선택(재생 중) 음표가 있는 줄의 y좌표 */
+function tsSvg(ts,x,B0,bg){/* v18: bg=true면 숫자 뒤에 카드색 바탕을 깔아 TAB 단독 보기에서도 줄·숫자에 묻히지 않게 한다 */const[a,b]=String(ts||S.ts).split('/');return `<g class="mts" data-ts="${esc(ts)}">${bg?`<rect x="${x-13}" y="${B0-38}" width="26" height="44" rx="4" fill="var(--card)"/>`:''}<text x="${x}" y="${B0-21}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(a)}</text><text x="${x}" y="${B0-1}" font-size="22" font-weight="700" text-anchor="middle" fill="currentColor">${esc(b)}</text></g>`}
+/* syncTabOpt(): v18 — 🎸 TAB 버튼(#tab)과 TAB 옵션 줄(#tabopt) 표시를 S.tab·S.tabOnly·S.tabAcc에 맞춘다.
+   TAB이 꺼져 있으면 옵션 줄을 숨기고, 켜져 있으면 [오선+TAB|TAB만]·[끔|베이스+화음|아르페지오] 중 고른 쪽을 강조한다. */
+function syncTabOpt(){
+ const on=!!S.tab,tb=$('#tab'),opt=$('#tabopt');if(!tb)return;
+ tb.classList.toggle('on',on);tb.textContent=on&&S.tabOnly?'🎸 TAB만':'🎸 TAB';tb.setAttribute('aria-pressed',on?'true':'false');
+ tb.title=on?(S.tabOnly?'TAB만 보기 — 누르면 TAB을 끕니다':'오선+TAB 보기 — 누르면 TAB을 끕니다 (TAB만 보기는 아래 [보기]에서)'):'기타 TAB 악보 표시';
+ if(opt){opt.hidden=!on;
+  opt.querySelectorAll('#tabv [data-tv]').forEach(b=>{const sel=((b.dataset.tv==='only')===!!S.tabOnly);b.classList.toggle('on',sel);b.setAttribute('aria-pressed',sel?'true':'false')});
+  opt.querySelectorAll('#tabh [data-ta]').forEach(b=>{const sel=(b.dataset.ta===S.tabAcc);b.classList.toggle('on',sel);b.setAttribute('aria-pressed',sel?'true':'false')});
+ }
+}
+function render(){if(S.mode==='chord'){renderChordSheet();return}/* v7: 코드 시트 모드이면 코드 시트를 그린다 */
+/* v18: TO = TAB 단독 보기(S.tab && S.tabOnly). 오선 없이 6줄 타브만 크게 그린다.
+   TG·TFS: 이번 그리기에 쓸 TAB 줄 간격·프렛 글자 크기(기본 8px·13px / TAB 단독 12px·17px). AC·AC_ctx: 자동 화음 결과를 새로 계산하도록 비운다. */
+const TO=!!(S.tab&&S.tabOnly);TG=TO?12:8;TFS=TO?17:13;AC=[];AC_ctx={};ARP=[];/* v18: 자동 반주 캐시를 비운다(AC: 베이스+화음, ARP: 아르페지오) */
+if(!expW)STR=null;else if(!STR){STR=[];render();/* 1차 배치로 줄마다 끝 위치를 알아낸 뒤 */const mx=Math.max(...LE.map(v=>v||0));STR=LE.map((e,k)=>!LC[k]||!e||(k===LE.length-1&&e<.7*mx)?0:(mx-e)/LC[k])/* 짧은 줄은 음표 사이를 조금씩 넓혀 가장 긴 줄에 맞춤(마지막 줄이 훨씬 짧으면 그대로 둠) */}const W=expW||Math.max(300,$('#score').clientWidth),U=/* 한 마디 길이(16분음표 개수): 분자×16÷분모. 예) 6/8 → 12 */tsLen(S.ts),B=r=>r*RH+88,c='currentColor';
+const bar=(x,r)=>TO?/* v18: TAB 단독 보기 — 타브 6줄 높이에만 마디선 */`<line x1="${x}" x2="${x}" y1="${B(r)-42}" y2="${B(r)+18}" stroke="${c}" stroke-width="1.6"/>`:`<line x1="${x}" x2="${x}" y1="${B(r)-40}" y2="${B(r)}" stroke="${c}" stroke-width="1.6"/>${S.tab?`<line x1="${x}" x2="${x}" y1="${B(r)+TT}" y2="${B(r)+TT+40}" stroke="${c}" stroke-width="1.6"/>`:''}`;
+const kk=Math.abs(S.key||0),kw=kk*9;SPL=spell();selY=-1;NI=[];NI2=[];P=[];HY=[];TB=S.tab?fingering():[];if(ed>=S.notes.length||sel<0)ed=-1;/* 범위 끝이 사라졌으면 해제 */RH=TO?(180+((S.nv||1)-1)*20):(150+((S.nv||1)-1)*18+(S.tab?(S.lp==='t'?TH:TH-22):0));/* v18: TAB 단독 보기(TO)는 오선 자리를 빼고 타브(60px)+리듬 기둥+가사 한 줄 높이에 맞춘다 */TT=34+(S.tab&&S.lp!=='t'?(S.nv||1)*18:0);/* TAB 첫 줄 위치: 가사가 음표 아래(기본)면 가사 줄 수만큼 더 내려감(TAB 단독 보기는 tabTopY가 따로 정한다) */let g='',r=0,x=84+kw,acc=0,mi=0,fy=-1,lim=U,curTs=S.ts,firstTs=S.ts,mLen=U,mFirst=0,plan=expW?layoutMeasures(W,kw):null,ends=[],cnt=[],RP=[];/* plan: 내보내기 때만 마디 단위로 줄을 나눈 배치표 *//* lim: 지금 마디의 길이. 첫 마디만 못갖춘마디 길이(S.pick), 이후는 그 마디 박자(curTs)의 길이(mLen) *//* curTs: 지금 마디에 적용 중인 박자(마디 첫 음표의 n.ts로 바뀜) / firstTs: 첫 마디 박자(첫 줄 박자표에 그림) / mFirst: 지금 마디의 첫 음표 번호 *//* fy: 선택(재생 중) 음표가 있는 줄의 y좌표 */
 S.notes.forEach((n,i)=>{const w=plan?plan.w[i]+((STR&&STR[plan.r[i]])||0):28+3*n.d;/* 음 길이에 비례한 가로 폭 */
 /* ① 지금 마디 길이(lim)를 넘어가면 이 음표 앞에서 마디를 닫고 새 마디를 연다(마디선은 지금 x 위치에) */
 if(acc>0&&acc+n.d>lim){g+=bar(x+3,r);acc=0;x+=12;mi++}
@@ -755,26 +1015,42 @@ if(acc===0){mFirst=i;let changed=false;
  if(n.ts&&tsOk(n.ts)&&n.ts!==curTs){curTs=n.ts;changed=true}/* 마디 첫 음표의 n.ts로 박자 변경 */
  mLen=tsLen(curTs);/* 이 마디의 정상 길이(16분음표 개수) */
  if(mi===0){firstTs=curTs;lim=(S.pick>0&&S.pick<mLen)?S.pick:mLen}/* 첫 마디: 못갖춘마디면 S.pick 길이 */
- else{lim=mLen;if(changed){g+=tsSvg(curTs,x+10,B(r));if(!plan)x+=24}}/* 새 박자표 숫자 + 24px 여유 */
+ else{lim=mLen;if(changed){g+=tsSvg(curTs,x+10,TO?B(r)+3:B(r),TO);if(!plan)x+=24}}/* 새 박자표 숫자 + 24px 여유 (v18: TAB 단독 보기는 타브 가운데에 맞추고 카드색 바탕) */
 }
 const y0=r*RH,cx=x+w/2+4;cnt[r]=(cnt[r]||0)+1;if(n.rb)RP.push({x:x-9,r,b:1});/* 도돌이표(시작) 위치 기록 */P[i]={r,m:mi,cx,x0:x,x1:x+w,a:acc+(mi===0&&S.pick>0&&S.pick<mLen?mLen-S.pick:0),ts:curTs,mStart:mFirst};/* 빔·변박용 기록: 줄·마디 번호·마디 안 위치(못갖춘마디는 뒤쪽 박 위치로 보정)·그 마디의 박자·마디 첫 음표 */if(i===sel||i===hl)fy=y0;if(i===(ed>=0?ed:sel)){selX=cx;selY=y0}/* 범위가 있으면 말풍선은 범위 끝 음표 아래 *//* 선택된 음표의 위치 기억 */
 g+=`<g>${(i===sel||i===hl||inR(i))?`<rect x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" rx="8" fill="var(--sel)"/>`:''}<rect data-i="${i}" x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" fill="transparent"/>`;
-g+=n.p==null?restSvg(n.d,cx,B(r)):noteSvg(n,cx,B(r),i);
-if(S.tab&&n.p!=null)g+=tabSvg(i,cx,B(r));/* TAB 숫자 */
+if(TO){if(n.p==null)g+=restSvg(n.d,cx,B(r)+8);/* v18: TAB 단독 보기 — 오선·음표머리는 그리지 않고 쉼표만 타브 안에 그린다 */}else g+=n.p==null?restSvg(n.d,cx,B(r)):noteSvg(n,cx,B(r),i);
+if(S.tab&&n.p!=null)g+=tabSvg(i,cx,B(r));/* TAB 숫자 (v18: 멜로디+화음이면 자동 베이스·내성 화음도 함께) */
 if(n.c)g+=`<text x="${cx}" y="${y0+26}" text-anchor="middle" font-size="15" font-weight="700" fill="${c}">${chordTxt(n.c)}</text>`;
-for(let v=0;v<(S.nv||1);v++){const t=gl(n,v);if(t)g+=`<text x="${cx}" y="${y0+132+v*18+(S.tab&&S.lp==='t'?TH:0)}" text-anchor="middle" font-size="14" fill="${c}">${esc(t)}</text>`}
+for(let v=0;v<(S.nv||1);v++){const t=gl(n,v);if(t)g+=`<text x="${cx}" y="${TO?B(r)+74+v*20:y0+132+v*18+(S.tab&&S.lp==='t'?TH:0)}" text-anchor="middle" font-size="${TO?15:14}" fill="${c}">${esc(t)}</text>`}/* v18: TAB 단독 보기는 가사를 타브·리듬 아래에 그린다 */
 g+='</g>';x+=w;acc+=n.d;if(n.rf)RP.push({x:x+3,r,e:1});/* 도돌이표(끝) 위치 기록 */if(acc>=lim){g+=bar(x+3,r);acc=0;x+=12;mi++}/* 마디선을 마지막 음표에서 조금 떼어 겹침 방지(다음 마디의 lim·curTs는 다음 음표에서 정한다) */});
-g=stems(g);/* 자리표시를 기둥·꼬리·빔으로 교체 */ends[r]=x;/* 마지막 줄의 끝 위치 */g+=slurSvg(ends,kw,W)+rptSvg(RP)+voltaSvg(ends)+navSvg(ends);LE=ends;LC=cnt;/* 이음줄·도돌이표·1/2번 괄호를 얹고, 줄 끝 정보를 저장 */let h='';for(let k=0;k<=r;k++){const xe=expW?(ends[k]||W-L)-9:W-L;/* 출력: 오선을 줄의 마지막 마디선까지만 그림(빈 마디처럼 보이는 여백 제거) */for(let j=0;j<5;j++)h+=`<line x1="${L}" x2="${xe}" y1="${B(k)-j*SP}" y2="${B(k)-j*SP}" stroke="${c}" stroke-width="1" opacity=".6"/>`;
-if(S.tab)h+=tabStaff(B(k),xe);h+=bar(L,k)+`<text transform="translate(${L+3} ${B(k)+9}) scale(1.15 1.35)" font-size="68" fill="${c}" font-family="'Noto Music','Apple Symbols','Segoe UI Symbol','Bravura Text',serif">𝄞</text>`;
-for(let i=0;i<kk;i++){const st=(S.key>0?KS_S:KS_F)[i];h+=`<text x="${48+i*9}" y="${B(k)-(st-30)*5+5}" font-size="16" fill="${c}">${S.key>0?'♯':'♭'}</text>`}if((S.nv||1)>1)for(let v=0;v<S.nv;v++)h+=`<text x="1" y="${B(k)+44+v*18+(S.tab&&S.lp==='t'?TH:0)}" font-size="11" fill="var(--mut)">${v+1}.</text>`;if(k===0){const[a,b]=String(firstTs||S.ts).split('/');h+=`<text x="${62+kw}" y="${B(0)-21}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${a}</text><text x="${62+kw}" y="${B(0)-1}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${b}</text>`}}
-if(!S.notes.length)h+=`<text x="${W/2}" y="${B(0)+60}" text-anchor="middle" font-size="14" fill="var(--mut)">오선을 누르거나 🎹 건반을 펼쳐 음표를 넣습니다</text>`;
+g=stems(g);/* 자리표시를 기둥·꼬리·빔으로 교체 */if(TO)g+=tabRhythmSvg();/* v18: TAB 단독 보기의 박자 기둥·빔·꼬리 */
+if(S.tab&&S.tabAcc==='arp'){ARP=arpPlan();g+=arpSvg()}/* v18: 아르페지오 자동 반주(박 슬롯마다 베이스·윗줄 화음음) */
+ends[r]=x;/* 마지막 줄의 끝 위치 */g+=slurSvg(ends,kw,W)+rptSvg(RP)+voltaSvg(ends)+navSvg(ends);LE=ends;LC=cnt;/* 이음줄·도돌이표·1/2번 괄호를 얹고, 줄 끝 정보를 저장 */let h='';for(let k=0;k<=r;k++){const xe=expW?(ends[k]||W-L)-9:W-L;/* 출력: 오선을 줄의 마지막 마디선까지만 그림(빈 마디처럼 보이는 여백 제거) */
+ if(!TO){/* v18: 오선+TAB 보기 — 기존 그대로 오선 5줄·높은음자리표·조표 */
+  for(let j=0;j<5;j++)h+=`<line x1="${L}" x2="${xe}" y1="${B(k)-j*SP}" y2="${B(k)-j*SP}" stroke="${c}" stroke-width="1" opacity=".6"/>`;
+  h+=bar(L,k)+`<text transform="translate(${L+3} ${B(k)+9}) scale(1.15 1.35)" font-size="68" fill="${c}" font-family="'Noto Music','Apple Symbols','Segoe UI Symbol','Bravura Text',serif">𝄞</text>`;
+  for(let i=0;i<kk;i++){const st=(S.key>0?KS_S:KS_F)[i];h+=`<text x="${48+i*9}" y="${B(k)-(st-30)*5+5}" font-size="16" fill="${c}">${S.key>0?'♯':'♭'}</text>`}
+ }
+ if(S.tab)h+=tabStaff(B(k),xe);
+ if(TO){/* v18: TAB 단독 보기 — 왼쪽 세로선·조표(작게, 테두리 흰 테) · 첫 줄 박자표(타브 가운데, 카드색 바탕) */
+  h+=bar(L,k);
+  for(let i=0;i<kk;i++)h+=`<text x="${48+i*9}" y="${B(k)-28}" font-size="13" fill="${c}" stroke="var(--card)" stroke-width="2.4" paint-order="stroke">${S.key>0?'♯':'♭'}</text>`;
+  if(k===0){const[a,b]=String(firstTs||S.ts).split('/');h+=`<rect x="${62+kw-14}" y="${B(0)-38}" width="28" height="44" rx="4" fill="var(--card)"/><text x="${62+kw}" y="${B(0)-18}" font-size="20" font-weight="700" text-anchor="middle" fill="${c}">${a}</text><text x="${62+kw}" y="${B(0)+2}" font-size="20" font-weight="700" text-anchor="middle" fill="${c}">${b}</text>`}
+  if((S.nv||1)>1)for(let v=0;v<S.nv;v++)h+=`<text x="1" y="${B(k)+74+v*20}" font-size="11" fill="var(--mut)">${v+1}.</text>`;
+ }else{
+  if((S.nv||1)>1)for(let v=0;v<S.nv;v++)h+=`<text x="1" y="${B(k)+44+v*18+(S.tab&&S.lp==='t'?TH:0)}" font-size="11" fill="var(--mut)">${v+1}.</text>`;
+  if(k===0){const[a,b]=String(firstTs||S.ts).split('/');h+=`<text x="${62+kw}" y="${B(0)-21}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${a}</text><text x="${62+kw}" y="${B(0)-1}" font-size="24" font-weight="700" text-anchor="middle" fill="${c}">${b}</text>`}
+ }
+}
+if(!S.notes.length)h+=`<text x="${W/2}" y="${B(0)+60}" text-anchor="middle" font-size="14" fill="var(--mut)">${TO?'🎸 TAB 단독 보기 — 🎹 건반이나 다른 보기에서 음표를 넣으면 타브가 그려집니다':'오선을 누르거나 🎹 건반을 펼쳐 음표를 넣습니다'}</text>`;
 const bx=$('#score'),sv=bx.scrollTop;/* 다시 그리기 전 스크롤 위치 저장 */
 bx.innerHTML=`<svg width="${W}" height="${(r+1)*RH+6}" role="img" aria-label="악보">${h}${g}</svg>`;
 bx.scrollTop=sv;/* 저장한 위치 복원 */
 /* 선택(또는 재생 중)인 음표의 줄이 악보 영역 밖이면 그 줄이 보이도록 자동 스크롤 */
 if(fy>=0){if(fy<bx.scrollTop)bx.scrollTop=fy;else if(fy+RH+20>bx.scrollTop+bx.clientHeight)bx.scrollTop=fy+RH+20-bx.clientHeight}placeBub()}
 function sync(){const n=S.notes[sel];$('#chord').disabled=$('#lyr').disabled=!n;$('#chord').value=n?n.c:'';$('#lyr').value=n?gl(n,cv):'';buildVs();
-$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동';$('#tab').classList.toggle('on',!!S.tab);mkSync();mtsSync();autoRec();
+$('#ov').textContent='옥타브 '+oct+' · 건반을 좌우로 밀어서 이동';syncTabOpt();mkSync();mtsSync();autoRec();
 document.querySelectorAll('#durs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===dur));applyModeUI();/* v7: 모드(오선/코드 시트)에 맞춰 화면 구조를 맞춤 */}
 /* insertNote(i,n): i번 자리에 음표 n을 끼워 넣는다.
    · 원래 i번 자리에 있던 음표가 마디 박자 변경(n.ts)을 갖고 있으면, 박자 변경은 '마디 첫 음표'에 붙어야 하므로
@@ -808,7 +1084,8 @@ $('#score').addEventListener('pointerdown',e=>{
  const tfT=e.target&&e.target.closest&&e.target.closest('[data-tf]');
  if(tfT&&S.tab){e.preventDefault();const ti=+tfT.dataset.tf;if(S.notes[ti]){snap();tfNext(ti);sel=ti;ed=-1;rgm=false;rep=false;all()}return}
  const inSvg=!!(e.target&&e.target.closest&&e.target.closest('#score svg'));
- if(inSvg&&(pen||!e.target.closest('[data-i]'))){if(ns)nsCancel();penStart(e);return}
+ /* v18: TAB 단독 보기에서는 오선 입력(penStart)을 하지 않는다 — 타브 위 탭은 음표 선택·운지 순환만 */
+ if(inSvg&&!(S.tab&&S.tabOnly)&&(pen||!e.target.closest('[data-i]'))){if(ns)nsCancel();penStart(e);return}
  /* 여기부터는 기존 음표 선택 로직. 누른 요소의 data-i가 그 음표의 번호입니다. */
  const t=e.target.closest('[data-i]');if(!t)return;const ti=+t.dataset.i;
  /* v10: 일반 모드에서 이미 찍힌 음표를 누르면 '좌우 슬라이드 길이 편집' 제스처(ns)를 후보로 시작한다.
@@ -856,13 +1133,13 @@ function rptSvg(RP){/* 도돌이표 모양(굵은 선·가는 선·점 2개)을 
  let s='';
  Object.values(G).forEach(g=>{const B=g.r*RH+88,x=g.x,ln=(xx,w,y0,y1)=>`<line x1="${xx}" x2="${xx}" y1="${y0}" y2="${y1}" stroke="${c}" stroke-width="${w}"/>`,dt=(xx,y0,ys)=>ys.map(d=>`<circle cx="${xx}" cy="${y0+d}" r="1.7" fill="${c}"/>`).join('');
   const parts=(y0,y1,ys)=>{let t='';if(g.e&&g.b)t+=ln(x-2.5,1.4,y0,y1)+ln(x+2.5,1.4,y0,y1)+dt(x-6.5,y0,ys)+dt(x+6.5,y0,ys);else if(g.e)t+=dt(x-6.5,y0,ys)+ln(x-2.5,1.4,y0,y1)+ln(x+1.5,3.4,y0,y1);else t+=ln(x-1.5,3.4,y0,y1)+ln(x+2.5,1.4,y0,y1)+dt(x+6.5,y0,ys);return t};
-  s+=parts(B-40,B,[15,25]);if(S.tab)s+=parts(B+TT,B+TT+40,[12,28])});
+  s+= (S.tab&&S.tabOnly)?parts(g.r*RH+88-42,g.r*RH+88+18,[12,28]):(()=>{let q=parts(B-40,B,[15,25]);if(S.tab)q+=parts(B+TT,B+TT+40,[12,28]);return q})()});/* v18: TAB 단독 보기는 타브 줄에만 도돌이표를 그린다 */
  return s}
 function voltaSvg(ends){/* 1·2번 괄호: 마디 위에 ┌──── 모양과 숫자 */
  const N=S.notes,c='currentColor';let s='';
  N.forEach((n,i)=>{if(!n.vt||!P[i])return;if(i>0&&P[i-1]&&P[i-1].m===P[i].m)return;/* 마디의 첫 음표에서만 */
   let l=i;while(P[l+1]&&P[l+1].m===P[i].m)l++;
-  const r=P[i].r,x1=P[i].x0-6,x2=(P[l].r===r?P[l].x1:(ends[r]||P[i].x1))+4,y=r*RH+88-52;
+  const r=P[i].r,x1=P[i].x0-6,x2=(P[l].r===r?P[l].x1:(ends[r]||P[i].x1))+4,y=r*RH+88-((S.tab&&S.tabOnly)?84:52);/* v18: TAB 단독 보기는 코드 이름 위에 괄호 */
   s+=`<path d="M${x1} ${y+11}V${y}H${x2}" fill="none" stroke="${c}" stroke-width="1.3"/><text x="${x1+4}" y="${y+10}" font-size="11" fill="${c}">${n.vt}.</text>`});
  return s}
 function navSvg(ends){/* 세뇨·코다 기호와 To Coda·Fine·D.C./D.S. 글자를 마디 위에 그림 */
@@ -870,7 +1147,7 @@ function navSvg(ends){/* 세뇨·코다 기호와 To Coda·Fine·D.C./D.S. 글�
  const segno=(x,y)=>`<text x="${x}" y="${y}" font-size="17" font-style="italic" font-weight="700" font-family="serif" text-anchor="middle" fill="${c}">S</text><line x1="${x-7}" y1="${y+1}" x2="${x+7}" y2="${y-12}" stroke="${c}" stroke-width="1.3"/><circle cx="${x-8}" cy="${y-9}" r="1.5" fill="${c}"/><circle cx="${x+8}" cy="${y-3}" r="1.5" fill="${c}"/>`;/* 세뇨 기호: 사선이 그어진 S와 점 두 개 */
  const coda=(x,y)=>`<circle cx="${x}" cy="${y-5}" r="5.5" fill="none" stroke="${c}" stroke-width="1.3"/><line x1="${x-9}" x2="${x+9}" y1="${y-5}" y2="${y-5}" stroke="${c}" stroke-width="1.3"/><line x1="${x}" x2="${x}" y1="${y-14}" y2="${y+4}" stroke="${c}" stroke-width="1.3"/>`;/* 코다 기호: 십자가 걸친 원 */
  const tx=(x,y,t,an,b)=>`<text x="${x}" y="${y}" font-size="12" font-style="italic"${b?' font-weight="700"':''} text-anchor="${an}" fill="${c}">${t}</text>`;
- N.forEach((n,i)=>{const p=P[i];if(!p)return;const first=i===0||!P[i-1]||P[i-1].m!==p.m,last=!P[i+1]||P[i+1].m!==p.m,y=p.r*RH+88-46;
+ N.forEach((n,i)=>{const p=P[i];if(!p)return;const first=i===0||!P[i-1]||P[i-1].m!==p.m,last=!P[i+1]||P[i+1].m!==p.m,y=p.r*RH+88-((S.tab&&S.tabOnly)?80:46);/* v18: TAB 단독 보기는 코드 이름 위에 기호 */
   if(first){if(n.sg)s+=segno(p.x0+8,y+3);if(n.cd)s+=coda(p.x0+8,y+3)+tx(p.x0+20,y,'Coda','start',1)}/* 마디 시작 쪽: 세뇨 기호, 코다 구역 표시 */
   if(last){const it=[];if(n.dj)it.push(JL[n.dj]);if(n.fn)it.push('Fine');if(n.tc)it.push('To Coda');/* 마디 끝 쪽: 오른쪽 끝에 맞춰 위로 쌓음 */
    it.forEach((t,k)=>{s+=tx(p.x1+2,y-k*13,t,'end',t==='Fine')})}});
@@ -1251,7 +1528,7 @@ function placeBub(){/* 선택한 음표 아래에 말풍선을 붙인다(내보�
  }
  const bw=bub.offsetWidth;
  bub.style.left=Math.max(4,Math.min(bx.clientWidth-bw-4,selX-bw/2))+'px';/* 화면 밖으로 나가지 않게 좌우 제한 */
- bub.style.top=(selY+116)+'px'}/* 선택한 줄의 오선 아래 */
+ bub.style.top=(selY+((S.tab&&S.tabOnly)?(RH-30):116))+'px'}/* 선택한 줄의 오선 아래 (v18: TAB 단독 보기는 그 줄 맨 아래) */
 /* ===== 편집용 파일 저장/열기: 출력(PNG/PDF)은 다시 수정할 수 없으므로 악보 데이터를 별도 파일(.json)로 보관 ===== */
 function fillFields(){/* 불러온 데이터를 입력칸들에 반영 */
  $('#ttl').value=S.title||'';$('#bpm').value=S.bpm||90;$('#ts').value=S.ts||'4/4';if($('#ts').value!==S.ts)S.ts='4/4';
@@ -1310,22 +1587,42 @@ function prior(c,minor,mood){/* 자주 쓰이는 코드에 주는 작은 가산�
  if(mood==='b'&&c.q==='7'&&(minor?c.o===4:c.o===7))p+=.12;
  if(c.q==='7'&&c.o!==7&&!(minor&&c.o===4))p-=.3;/* 보조 도미넌트는 멜로디가 받쳐 줄 때만 고르도록 감점 */
  return p}
-function fitOf(c,tn,lo,hi){/* lo~hi 멜로디가 코드 구성음에 얼마나 들어맞는지(0~1.2). 긴 음·첫 음일수록 비중이 큼 */
+/* metricWeight(i): v18 — 멜로디 음표가 마디 안 어느 박에 있는지에 따른 가중치.
+   강박(1·3박: 16분음표 위치 a를 한 박 길이로 나눈 몫이 0·2…) 1.6 · 약박(2·4박) 1.15 · 박 사이(엇박·통과음) 0.8.
+   강박의 멜로디를 더 비중 있게 보아, 길게 늘어진 약박 통과음에 끌려가지 않고 박자에 맞는 코드를 고르게 한다.
+   P[i]는 render()가 마디 안 위치(a, 16분음표 단위)·그 마디 박자(ts)를 기록해 둔 것. */
+function metricWeight(i){
+ const p=P[i];if(!p)return 1;const beat=beatLen(p.ts||S.ts),a=p.a||0,d=(S.notes[i]&&S.notes[i].d)||0,end=a+Math.max(1,d)-1;
+ /* ① 강박(박 번호 0·2…)에서 시작하면 1.6  ② 약박에서 시작했어도 길게 이어져 강박을 덮으면(예: 2박에서 시작해 3·4박을 채운 긴 음) 1.6 */
+ if(a%beat===0&&Math.floor(a/beat)%2===0)return 1.6;
+ for(let x=Math.ceil(a/beat)*beat;x<=end;x+=beat)if((x/beat)%2===0)return 1.6;
+ /* ③ 약박에서 시작하거나 약박을 덮으면 1.15  ④ 박 사이(엇박·통과음)면 0.8 */
+ if(a%beat===0)return 1.15;
+ for(let x=Math.ceil(a/beat)*beat;x<=end;x+=beat)return 1.15;
+ return .8}
+function fitOf(c,tn,lo,hi){/* lo~hi 멜로디가 코드 구성음에 얼마나 들어맞는지(0~1.2). 긴 음·첫 음·강박(v18)일수록 비중이 큼 */
  const ct=c.t.map(v=>(tn+c.o+v)%12);let sc=0,tot=0;
- for(let i=lo;i<=hi;i++){const n=S.notes[i];if(n.p==null)continue;const w=n.d*(i===lo?1.5:1),pc=n.p%12;tot+=w;if(pc===ct[0])sc+=w*1.2;else if(ct.includes(pc))sc+=w}
+ for(let i=lo;i<=hi;i++){const n=S.notes[i];if(n.p==null)continue;const w=n.d*metricWeight(i)*(i===lo?1.5:1),pc=n.p%12;tot+=w;if(pc===ct[0])sc+=w*1.2;else if(ct.includes(pc))sc+=w}
  return tot?sc/tot:0}
-function minorOf(tn,force){/* 장조인지 단조인지: 으뜸 화음 음들의 비중과 마지막 음으로 판단(같은 조표의 relative minor 비교) */
+function minorOf(tn,force){/* 장조인지 단조인지: 으뜸 화음 음들의 비중·마지막 음·단조의 이끔음으로 판단(같은 조표의 relative minor 비교).
+   v18: 음 길이에 박 위치 가중치(metricWeight)를 곱해 강박의 으뜸음·이끔음을 더 비중 있게 보고,
+        단조의 이끔음(으뜸 반음 아래 — Am의 G♯)이 멜로디에 있으면 단조 쪽에 가산한다(Am·Em·Dm 등 단조 곡 인식 보강). */
  if(force==='maj')return false;if(force==='min')return true;
- const N=S.notes,h=Array(12).fill(0);N.forEach(n=>{if(n.p!=null)h[n.p%12]+=n.d});
- const m=(tn+9)%12,g=a=>h[a%12],l=N.slice().reverse().find(n=>n.p!=null);
+ const N=S.notes,h=Array(12).fill(0);N.forEach((n,i)=>{if(n.p!=null)h[n.p%12]+=n.d*metricWeight(i)});
+ const m=(tn+9)%12,g=a=>h[((a%12)+12)%12],l=N.slice().reverse().find(n=>n.p!=null);
  let a=g(tn)*1.2+g(tn+4)+g(tn+7),b=g(m)*1.2+g(m+3)+g(m+7);
- if(l){const e=l.p%12;if(e===tn)a+=4;if(e===m)b+=4}return b>a}
+ if(l){const e=l.p%12;if(e===tn)a+=4;if(e===m)b+=4}
+ b+=g(m+11)*1.5;/* 단조의 이끔음(예: A단조의 G♯) */
+ return b>a}
 function chordPlan(){/* 곡 전체에서 마디별 최적 코드 경로를 계산 */
  const N=S.notes,tn=(((S.key||0)*7)%12+12)%12,minor=minorOf(tn,$('#rky').value),mood=$('#rmd').value,easy=$('#rez').checked,PL=pool(mood,minor,easy),ton=minor?9:0,dom=minor?4:7;
  const WL=[];N.forEach((n,i)=>{if(!P[i]||(i>0&&P[i-1]&&P[i-1].m===P[i].m))return;/* 마디의 첫 음표마다 창 하나 */
   let h=i;while(h+1<N.length&&P[h+1]&&P[h+1].m===P[i].m)h++;if(N.slice(i,h+1).some(x=>x.p!=null))WL.push({lo:i,hi:h})});
  const base=(c,w,k)=>{/* 코드 c를 창 w(k번째)에 놓을 때의 자체 점수 */
-  let v=3*fitOf(c,tn,w.lo,w.hi)+prior(c,minor,mood);
+  const f=fitOf(c,tn,w.lo,w.hi);let v=3*f+prior(c,minor,mood);
+  /* v18: 도미넌트7(G7·E7 등)은 멜로디가 받쳐 줄 때만 — 강박 멜로디가 그 코드 구성음과 잘 안 맞으면(적합도 .65 미만)
+     적합도가 낮을수록 크게 감점한다. 멜로디와 무관하게 V7→i 진행 보너스만 노려 V7을 끼워 넣는 것을 막는다. */
+  if(c.q==='7'&&c.o!==ton&&f<.65)v-=(.65-f)*10;
   if(easy&&!EZ.has(tc('C',tn+c.o)+c.q))v-=1;/* 쉬운 코드 우선: 세하 코드는 감점 */
   if(k===0&&c.o===ton)v+=.5;/* 곡의 처음은 으뜸 화음 */
   if(k===WL.length-1&&c.o===ton)v+=1.5;/* 곡의 끝도 으뜸 화음 */
@@ -1348,21 +1645,32 @@ function recChips(auto){/* 선택한 음표 자리에 맞는 코드 후보 3개�
  const pl=chordPlan();let k0=-1;pl.WL.forEach((w,k)=>{if(w.lo<=sel)k0=k});/* 선택 음표가 속한(또는 바로 앞) 마디 창 */
  const at=k0>=0&&pl.WL[k0].lo===sel,pv=pl.best[at?k0-1:k0],nx=pl.best[k0+1];/* 앞·뒤 코드는 곡 전체 최적 경로의 선택을 기준으로 */
  const w={lo:sel,hi},sc=pl.PL.map(c=>({name:tc('C',pl.tn+c.o)+c.q,v:pl.base(c,w,at?k0:-2)+(pv?trn(pv,c):0)+(nx?trn(c,nx):0)})).sort((a,b)=>b.v-a.v);
- box.innerHTML=sc.slice(0,3).map(c=>`<button data-ch="${c.name}"${c.name===n.c?' class="on"':''}>${c.name}</button>`).join('')+`<span class="hint">${pl.minor?'단조':'장조'} 기준</span>`}/* 지금 적힌 코드와 같은 후보는 강조 */
+ box.innerHTML=sc.slice(0,3).map(c=>`<button data-ch="${c.name}"${c.name===n.c?' class="on"':''}>${c.name}</button>`).join('')+`<span class="hint">${tonicLabel(pl)} 기준</span>`}/* 지금 적힌 코드와 같은 후보는 강조 (v18: 'Am 단조 기준'처럼 조 이름을 함께 보여 준다) */
+function tonicLabel(pl){/* v18: 코드 추천 기준 조 이름 — 예) 'C 장조' · 'Am 단조' (S.key의 샵/플랫 표기를 따른다) */
+ const name=tc('C',pl.minor?(pl.tn+9)%12:pl.tn);return name+(pl.minor?'m':'')+' '+(pl.minor?'단조':'장조');}
 function autoRec(){/* 마디의 첫 음표를 선택하면 코드 후보를 자동으로 보여 줌(자동 추천 체크 시) */
  if(sel!==lastSel){lastSel=sel;rcSkip=-1;$('#rch').innerHTML=''}/* 다른 음표를 고르면 이전 후보는 지움 */
  const first=S.notes[sel]&&P[sel]&&(sel===0||(P[sel-1]&&P[sel-1].m!==P[sel].m));
  if($('#rau').checked&&first&&rcSkip!==sel)recChips(true)}/* 후보를 하나 눌러 적용한 직후(rcSkip)에는 다시 띄우지 않음 */
 $('#rec').onclick=()=>{if(!S.notes[sel]){msg('코드를 붙일 음표를 먼저 선택하세요');return}recChips(false)};
-$('#rch').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b||!S.notes[sel])return;snap();S.notes[sel].c=b.dataset.ch;$('#rch').innerHTML='';rcSkip=sel;all()});/* 누른 코드를 선택한 음표에 적용 */
+/* v18: 추천 코드 원클릭 — 누른 코드를 선택한 음표에 바로 넣고, 같은 마디가 끝나면 다음 마디 첫 음표로 선택을 옮겨
+   이어서 다음 마디 추천을 바로 받게 한다(마지막 마디면 그 자리에 머문다). */
+$('#rch').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b||!S.notes[sel])return;snap();const at=sel,ch=b.dataset.ch;S.notes[sel].c=ch;$('#rch').innerHTML='';
+ const m=P[at]?P[at].m:null;let next=-1;if(m!=null){let li=at;while(li+1<S.notes.length&&P[li+1]&&P[li+1].m===m)li++;if(li+1<S.notes.length)next=li+1}
+ if(next>=0){sel=next;ed=-1;rgm=false}else rcSkip=sel;/* 다음 마디로 이동하면 autoRec이 새 마디 추천을 다시 띄운다 */
+ all();msg(ch+' 코드를 넣었습니다'+(next>=0?' · 다음 마디로 이동':''));});
 $('#rfa').onclick=()=>{const pl=chordPlan();if(pl.WL.some(w=>!S.notes[w.lo].c))snap();/* 실제로 채우기 전에만 스냅샷 */let k=0;pl.WL.forEach((w,i)=>{const n=S.notes[w.lo];if(n.c)return;n.c=pl.best[i].name;k++});/* 비어 있는 마디만 채움 */
- all();msg(k?k+'곳에 코드를 채웠습니다 ('+(pl.minor?'단조':'장조')+' 기준, 빈 칸만)':'채울 곳이 없습니다')};
+ all();msg(k?k+'곳에 코드를 채웠습니다 ('+tonicLabel(pl)+' 기준, 빈 칸만)':'채울 곳이 없습니다')};
 /* ===== 시간으로 음 길이 입력: 건반을 누르고 있던 시간을 빠르기(BPM) 기준 음표 길이로 바꿈 ===== */
 $('#kb').addEventListener('pointerdown',()=>{tdn=performance.now()});/* 누른 시각 기록(밀어서 옥타브를 옮기면 click이 안 생기므로 입력으로 안 잡힘) */
 function qd(){/* 누른 시간 → 가장 가까운 음 길이(16분음표 개수). 점음표는 제외 */
  const u=(performance.now()-tdn)/1000/(15/S.bpm),c=[1,2,4,8,16];let b=c[0];/* u: 누른 시간이 16분음표 몇 개 길이인지 */
  c.forEach(v=>{if(Math.abs(Math.log(u/v))<Math.abs(Math.log(u/b)))b=v});return b}/* 비율(로그)로 가장 가까운 길이 선택 */
-$('#tab').onclick=()=>{snap();S.tab=!S.tab;if(S.tab)msg('TAB 숫자를 탭하면 다른 운지로 바뀝니다 · 아래 작은 숫자는 손가락(1 검지~4 소지)');all()};
+$('#tab').onclick=()=>{snap();S.tab=!S.tab;if(S.tab)msg('TAB 숫자를 탭하면 다른 운지로 바뀝니다 · 아래 [보기]에서 TAB만 / [화음]에서 멜로디+화음');all()};
+/* v18: TAB 옵션 줄 — 보기 방식(오선+TAB ↔ TAB만)과 자동 화음(멜로디만 ↔ 멜로디+화음) 전환(스냅샷 1회 = Undo 1단계) */
+$('#tabv').addEventListener('click',e=>{const b=e.target.closest('[data-tv]');if(!b||!S.tab)return;const only=b.dataset.tv==='only';if(!!S.tabOnly===only)return;snap();S.tabOnly=only;if(only&&pen){pen=false;$('#pen').classList.remove('on');$('#pen').setAttribute('aria-pressed','false');$('#score').classList.remove('pen')}/* TAB만 보기에서는 오선 입력 끔 */all();msg(only?'TAB만 보기 — 오선 없이 6줄 타브만 크게 봅니다':'오선+TAB 보기 — 오선과 타브를 함께 봅니다');});
+$('#tabh').addEventListener('click',e=>{const b=e.target.closest('[data-ta]');if(!b||!S.tab)return;const v=b.dataset.ta;if(!['off','block','arp'].includes(v)||S.tabAcc===v)return;snap();S.tabAcc=v;all();
+ msg(v==='block'?'베이스+화음 — 강박에 코드 베이스·내성 화음을 연한 숫자로 채웁니다':v==='arp'?'아르페지오 — 코드 베이스와 2·3번줄 화음음을 박마다 번갈아 채웁니다':'반주 끔 — 멜로디 숫자만 표시합니다');});
 $('#tmi').onclick=()=>{tmo=!tmo;$('#tmi').classList.toggle('on',tmo);/* 시간 입력은 건반을 누른 시간을 재므로, 건반이 접쳐 있으면 자동으로 펼쳐 준다 */if(tmo&&$('#kb').hidden)setKb(true);msg(tmo?'건반을 누르는 시간만큼 음 길이가 정해집니다':'길이 버튼으로 정하는 방식으로 돌아갑니다')};
 $('#png').onclick=exportPng;$('#pdf').onclick=exportPdf;
 $('#cfg').onclick=()=>{$('#meta').hidden=!$('#meta').hidden};/* ⚙ 설정 버튼: 빠르기·박자·조 줄 접기/펴기 */
@@ -2531,8 +2839,11 @@ $('#pen').onclick=()=>{
   $('#pen').setAttribute('aria-pressed',pen?'true':'false');
   $('#score').classList.toggle('pen',pen);
   if(pen){
-    ed=-1;rgm=false;if(pg)penCancel();if(ns)nsCancel();penTwoY=null; /* 스크롤 상태도 초기화 */
-    msg('오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 (두 손가락: 스크롤)');
+    /* v18: TAB 단독 보기에서는 오선이 없어 입력할 수 없으므로 오선+TAB 보기로 자동 전환한다 */
+    const sw=(S.tab&&S.tabOnly);/* v18: TAB만 보기에서 눌렀으면 오선+TAB 보기로 자동 전환 */
+    if(sw){S.tabOnly=false;syncTabOpt();msg('오선 입력을 위해 오선+TAB 보기로 바꿨습니다');}
+    ed=-1;rgm=false;if(pg)penCancel();if(ns)nsCancel();penTwoY=null; /* 스스로 상태도 초기화 */
+    if(!sw)msg('오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 (두 손가락: 스크롤)');
   }else{penTwoY=null;msg('오선 입력을 껐습니다');}
   render();
 };
@@ -2817,7 +3128,8 @@ function parseMusicXML(xml){
     · fillFields()로 제목·빠르기·박자 입력칸에 값을 채우고, all()로 다시 그린 뒤 안내 메시지를 띄웁니다.
 */
 function loadSheet(o,message){
-  S=Object.assign({title:'',bpm:90,ts:'4/4',key:0,nv:1,notes:[],mode:'staff',cs:{m:[]}},o);
+  S=Object.assign({title:'',bpm:90,ts:'4/4',key:0,nv:1,notes:[],mode:'staff',cs:{m:[]},tabOnly:false,tabAcc:'off'},o);/* v18: tabOnly·tabAcc 기본값 — 옛 저장 파일은 기존과 같은 '오선+TAB · 반주 없음'으로 열린다 */
+ if(typeof S.tabOnly!=='boolean')S.tabOnly=false;if(!['off','block','arp'].includes(S.tabAcc))S.tabAcc='off';
   if(!S.u16){S.notes.forEach(n=>n.d*=2);S.u16=1}
   if(!Array.isArray(S.notes))S.notes=[];
   S.notes.forEach(delRestMemo);/* 불러온 파일에 쉼표 복원용 임시 필드가 섞여 있으면 버림 */
