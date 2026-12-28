@@ -244,7 +244,7 @@ body.csmode .tabs{display:none!important}/* 코드 시트 모드에서는 오선
 
 <!-- 🎵 음표 탭: 빠른 토글 줄(오선 입력·건반·TAB·시간 입력) + 음 길이 줄 -->
 <div class="tabpane" data-pane="notes">
-<div class="row qrow"><button id="pen" aria-pressed="false" title="오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 두 손가락=스크롤">✍ 오선 입력</button><button id="kbTog" aria-pressed="false" aria-controls="kb" title="건반 펼치기/접기">🎹 건반</button><button id="tab" title="기타 TAB 악보 표시">🎸 TAB</button><button id="tmi" title="건반을 누른 시간만큼 음 길이 정하기">⏱ 시간 입력</button><button id="mic" aria-pressed="false" title="마이크로 기타·목소리 음높이를 받아 음표로 차례로 넣습니다 (길이: 4분 고정 또는 8·4·2분 자동)">🎤 마이크 입력</button><button id="octFix" type="button" title="앞뒤 멜로디를 보고 혼자 한 옥타브 가까이 튄 음을 ±12반음 제자리로 옮깁니다 — 범위를 잡았으면 그 안만 · ↩ 되돌리기 가능">옥타브 정리</button><button id="tunerBtn" title="기타 튜너: 마이크로 줄의 음높이를 재어 cents(음정 편차)까지 보여 줍니다">🎸 튜너</button></div>
+<div class="row qrow"><button id="pen" aria-pressed="false" title="빈 오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 기존 음표는 탭=선택, 좌우 드래그=길이 · 두 손가락=스크롤">✍ 오선 입력</button><button id="kbTog" aria-pressed="false" aria-controls="kb" title="건반 펼치기/접기">🎹 건반</button><button id="tab" title="기타 TAB 악보 표시">🎸 TAB</button><button id="tmi" title="건반을 누른 시간만큼 음 길이 정하기">⏱ 시간 입력</button><button id="mic" aria-pressed="false" title="마이크로 기타·목소리 음높이를 받아 음표로 차례로 넣습니다 (길이: 4분 고정 또는 8·4·2분 자동)">🎤 마이크 입력</button><button id="octFix" type="button" title="앞뒤 멜로디를 보고 혼자 한 옥타브 가까이 튄 음을 ±12반음 제자리로 옮깁니다 — 범위를 잡았으면 그 안만 · ↩ 되돌리기 가능">옥타브 정리</button><button id="tunerBtn" title="기타 튜너: 마이크로 줄의 음높이를 재어 cents(음정 편차)까지 보여 줍니다">🎸 튜너</button></div>
 <!-- v18: 🎸 TAB 옵션 줄 — TAB을 켰을 때만 보인다. [오선+TAB | TAB만] 보기 방식과 [끔 | 베이스+화음 | 아르페지오] 자동 반주를 고른다.
      TAB 버튼 한 줄(#tab)을 길게 늘리지 않아 모바일에서도 음표 탭 도구 줄이 깨지지 않는다. -->
 <div class="row tabopt" id="tabopt" hidden>
@@ -1044,7 +1044,9 @@ if(playing){if(i===hl)fy=y0}else if(i===sel)fy=y0;
 if(i===(ed>=0?ed:sel)){selX=cx;selY=y0}/* 범위가 있으면 말풍선은 범위 끝 음표 아래 *//* 선택된 음표의 위치 기억 */
 /* v19: 재생 중에는 hl 한 음표만 강조한다(sel·범위 inR는 무시) — 두 음표가 함께 칠해지거나 마지막 음표가 따라다니던 문제 해결.
    재생 중이 아니면 예전처럼 선택한 음표(sel)와 범위(inR)를 강조한다. */
-g+=`<g>${(playing?i===hl:(i===sel||i===hl||inR(i)))?`<rect x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" rx="8" fill="var(--sel)"/>`:''}<rect data-i="${i}" x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" fill="transparent"/>`;
+/* v20: 이 음표 묶음 <g data-ni="${i}">에 음표 번호를 붙인다 — 아래 투명 rect[data-i] '위에' 음표머리(ellipse)·기둥·가사 글자가 그려져
+   실제 손가락은 그 그림을 누르게 되는데, 부모 그룹의 data-ni로 pointerdown에서 '이 음표'를 찾는다(탭=선택, 좌우 드래그=길이 편집). */
+g+=`<g data-ni="${i}">${(playing?i===hl:(i===sel||i===hl||inR(i)))?`<rect x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" rx="8" fill="var(--sel)"/>`:''}<rect data-i="${i}" x="${x}" y="${y0+8}" width="${w}" height="${RH-24}" fill="transparent"/>`;
 if(TO){if(n.p==null)g+=restSvg(n.d,cx,B(r)+8);/* v18: TAB 단독 보기 — 오선·음표머리는 그리지 않고 쉼표만 타브 안에 그린다 */}else g+=n.p==null?restSvg(n.d,cx,B(r)):noteSvg(n,cx,B(r),i);
 if(S.tab&&n.p!=null)g+=tabSvg(i,cx,B(r));/* TAB 숫자 (v18: 멜로디+화음이면 자동 베이스·내성 화음도 함께) */
 if(n.c)g+=`<text x="${cx}" y="${y0+26}" text-anchor="middle" font-size="15" font-weight="700" fill="${c}">${chordTxt(n.c)}</text>`;
@@ -1095,13 +1097,28 @@ if(chm&&S.notes[sel]&&S.notes[sel].p!=null){/* 화음 쌓기: 선택한 음표�
 if(rep&&S.notes[sel]){delRestMemo(S.notes[sel]);S.notes[sel].p=m;if(tmo)S.notes[sel].d=qd();/* 시간 입력이 켜져 있으면 길이도 함께 바꿈 */rep=false;/* 건반으로 한 번 바꾸고 자동 해제 */}else{const i=sel>=0?sel+1:S.notes.length;insertNote(i,{p:m,d:tmo?qd():dur,c:'',l:''});sel=i}ed=-1;rgm=false;all()});
 /*
   #score 안에서 손가락/마우스를 누른 순간(pointerdown)의 분기입니다.
-  v2에서 오선 드래그 입력을 위해 맨 앞에 두 갈래를 추가했습니다.
-    1) 누른 곳이 오선 그림(SVG) 안이고, (✍ 오선 입력 모드이거나 음표([data-i])가 아닌 빈 곳)이면
-       → penStart(e)로 오선 드래그 입력(또는 빈 오선 탭 입력)을 시작하고 여기서 끝냅니다.
-         · ✍ 모드(pen=true): 기존 음표 위를 눌러도 새 음표 입력(선택은 하지 않음).
-         · ✍ 모드 꺼짐(pen=false): 음표가 아닌 빈 오선을 탭/가로 드래그하면 새 음표 추가.
-    2) 그 밖(음표를 누른 경우, 또는 ✍ 모드 꺼짐에서 음표를 누른 경우)
-       → 아래 기존 코드가 선택·범위(range) 처리·미리듣기를 합니다.
+  v2에서 오선 드래그 입력을 위해 맨 앞에 두 갈래를 추가했고, v20에서 조건을 고쳤습니다.
+
+  [v20 변경 — 왜?]
+    세미님 제보: "입력 중에(오선 입력) 그 음을 선택하려고 하면 새로운 음이 찍히거나 하는 문제"
+    원인은 예전 조건이 (a) ✍ 오선 입력 모드(pen=true)면 기존 음표 위를 눌러도 무조건 penStart로 보내
+    새 음표를 찍었고, (b) 일반 모드(pen=false)에서도 음표가 아닌 빈 오선을 탭/드래그하면
+    penStart(가벼운 드래그 입력)로 새 음표를 찍었기 때문입니다.
+    또한 실제 손가락은 음표 그림(음표머리 ellipse·기둥·가사 글자)을 누르는데, 그 그림은
+    투명 rect[data-i] '위에' 그려져 있어 누른 요소(e.target)에는 data-i가 없습니다.
+    그래서 render()가 음표 그룹 <g data-ni="번호">에 음표 번호를 붙여 두고, 아래에서는
+    data-i(투명 선택 영역) 또는 data-ni(그 위에 그려진 음표 그림의 부모 그룹)를 함께 '음표'로 봅니다.
+
+  [v20 분기 규칙]
+    1) 누른 곳이 오선 그림(SVG) 안이고 ✍ 오선 입력 모드(pen=true)이고 '빈 오선'(음표가 아닌 곳)이면
+       → penStart(e)로 새 음표 입력(탭=현재 길이로 찍기, 좌우=음 길이, 위아래=음높이)을 시작하고 끝냅니다.
+       · ✍ 모드에서 기존 음표 위를 누르면 → penStart를 부르지 않고 아래 선택 로직으로 갑니다.
+         탭 = 그 음표 선택(미리듣기 + 미니 말풍선), 좌우 드래그 = 길이 편집(ns).
+    2) ✍ 모드가 꺼져 있을 때(pen=false) 빈 오선을 탭/드래그하면 → 아무 일도 하지 않습니다(새 음표 없음).
+       (v2~v19의 '빈 오선 가볍게 탭해서 입력'은 v20에서 없앴습니다. 새 음표는 ✍ 모드나 건반·마이크로 넣습니다.)
+    3) 음표를 누른 경우(✍ 모드 켜짐/꺼짐 모두) → 아래 코드가 선택·범위(range) 처리·미리듣기·
+       좌우 슬라이드 길이 편집(ns)을 합니다. TAB 숫자(g.tfg[data-tf])는 위에서 먼저 운지 순환을 처리하고,
+       코드 시트(g[data-mi])·TAB 단독 보기(S.tab && S.tabOnly)는 이 오선 입력 분기를 거치지 않습니다.
 */
 $('#score').addEventListener('pointerdown',e=>{
  /* v7: 코드 시트 모드에서는 마디(g[data-mi])를 탭하면 그 마디 편집창을 연다 */
@@ -1110,11 +1127,16 @@ $('#score').addEventListener('pointerdown',e=>{
  const tfT=e.target&&e.target.closest&&e.target.closest('[data-tf]');
  if(tfT&&S.tab){e.preventDefault();const ti=+tfT.dataset.tf;if(S.notes[ti]){snap();tfNext(ti);sel=ti;ed=-1;rgm=false;rep=false;all()}return}
  const inSvg=!!(e.target&&e.target.closest&&e.target.closest('#score svg'));
+ /* v20: '음표' 판별 — 투명 rect[data-i] 자체를 눌렀거나, 그 위에 그려진 음표 그림(부모 <g data-ni>)을 눌렀을 때 */
+ const noteEl=inSvg?e.target.closest('[data-i],[data-ni]'):null;
  /* v18: TAB 단독 보기에서는 오선 입력(penStart)을 하지 않는다 — 타브 위 탭은 음표 선택·운지 순환만 */
- if(inSvg&&!(S.tab&&S.tabOnly)&&(pen||!e.target.closest('[data-i]'))){if(ns)nsCancel();penStart(e);return}
- /* 여기부터는 기존 음표 선택 로직. 누른 요소의 data-i가 그 음표의 번호입니다. */
- const t=e.target.closest('[data-i]');if(!t)return;const ti=+t.dataset.i;
- /* v10: 일반 모드에서 이미 찍힌 음표를 누르면 '좌우 슬라이드 길이 편집' 제스처(ns)를 후보로 시작한다.
+ /* v20: ✍ 오선 입력 모드에서 '빈 오선'(음표가 아닌 곳)을 탭/드래그할 때만 새 음표 입력(penStart)을 시작한다.
+    일반 모드(pen=false)에서는 빈 오선을 눌러도 새 음표를 찍지 않는다(아래 noteEl이 없으면 그대로 끝). */
+ if(inSvg&&!(S.tab&&S.tabOnly)&&pen&&!noteEl){if(ns)nsCancel();penStart(e);return}
+ /* 여기부터는 기존 음표 선택 로직. noteEl의 data-i(투명 영역) 또는 data-ni(음표 그림의 부모 그룹)가 그 음표의 번호입니다. */
+ if(!noteEl)return;const ti=+(noteEl.dataset.i!==undefined?noteEl.dataset.i:noteEl.dataset.ni);
+ /* v10: 이미 찍힌 음표를 누르면 '좌우 슬라이드 길이 편집' 제스처(ns)를 후보로 시작한다.
+    · v20부터 ✍ 오선 입력 모드(pen=true)에서도 음표 위에서는 똑같이 이 슬라이드와 탭 선택이 동작한다.
     · 범위 잡기(rgm) 중에는 예전처럼 범위 선택만 하도록 슬라이드를 시작하지 않는다.
     · 아래 기존 선택 코드를 그대로 실행하므로, 가로 데드존(PEN_DEAD_X=8px) 안에서 떼면
       예전과 똑같은 '탭 = 음표 선택 + 말풍선 열기'가 된다. */
@@ -2332,7 +2354,7 @@ addEventListener('resize',()=>{render();kbGoOct()});/* 화면 크기가 바뀌�
 
 /* ============================================================
    v2 추가 기능
-   ① 오선 터치 & 드래그 입력 (✍ 오선 입력 모드 / 빈 오선 탭)
+   ① 오선 터치 & 드래그 입력 (v20: ✍ 오선 입력 모드에서 '빈 오선'을 누를 때만 새 음표 · 기존 음표는 탭=선택, 좌우 드래그=길이)
       - 누른 순간: 손가락이 닿은 오선의 줄/칸 높이로 음높이를 정한다.
       - 위아래(Y) 드래그: 손가락이 가리키는 오선의 줄/칸을 실시간으로 따라가며
         음높이가 바뀐다(반음 ♯/♭ 이 아니라 음계의 한 단계씩 이동).
@@ -2433,8 +2455,10 @@ const DURSHORT={1:'16분',2:'8분',3:'점8분',4:'4분',6:'점4분',8:'2분',12:
 
   1) pointerdown  : 사용자가 오선(SVG)을 손가락/마우스로 누릅니다.
                     → 기본 코드의 #score pointerdown 핸들러가
-                      '✍ 오선 입력 모드' 또는 '음표가 아닌 오선 빈 곳'일 때
-                      penStart(e)를 호출합니다.
+                      '✍ 오선 입력 모드(pen=true)'이고 '음표가 아닌 오선 빈 곳'일 때만
+                      penStart(e)를 호출합니다(v20).
+                      ※ 기존 음표([data-i] 또는 그 위에 그려진 그림의 <g data-ni>)를 누르면
+                        penStart를 부르지 않고 선택·슬라이드(ns)로 갑니다 — ✍ 모드에서도 같습니다.
   2) pointermove  : 손가락이 움직입니다. (window에 건 리스너라 손가락이 SVG 밖으로
                     조금 벗어나도 계속 따라갑니다) → penMove(e) → penUpdate()가
                     현재 x·y로 음 길이와 음높이를 다시 계산하고,
@@ -2445,9 +2469,9 @@ const DURSHORT={1:'16분',2:'8분',3:'점8분',4:'4분',6:'점4분',8:'2분',12:
   5) touchstart  : ✍ 모드에서 손가락이 2개 이상 닿으면 진행 중인 입력을 penCancel()로 취소하고
                    '두 손가락 스크롤'로 바꿉니다(touchmove에서 두 손가락 평균 Y의 변화만큼 스크롤).
 
-  ※ '✍ 오선 입력 모드'(pen=true)가 아닐 때도 오선의 빈 곳을 가볍게 탭하면 음표가 들어갑니다.
-    이때는 세로 움직임을 '페이지 스크롤'에 양보하기 위해 세로 16px 이상 움직이면 취소하고,
-    가로로 12px 넘게 움직였을 때만 길이 드래그로 인정합니다(pg.light = true인 상태).
+  ※ v20부터 '✍ 오선 입력 모드'(pen=true)가 꺼져 있으면 빈 오선을 탭/드래그해도 새 음표가 들어가지 않습니다.
+    (v2~v19에는 일반 모드에서도 빈 오선을 가볍게 탭하거나 가로로 끌면 음표가 들어갔지만, 음표를 고르려다
+     새 음이 찍히는 문제가 있어 없앴습니다. 그때 쓰던 '가벼운 드래그'(pg의 light 구분)도 함께 지웠습니다.)
 */
 
 const SVGNS='http://www.w3.org/2000/svg';
@@ -2473,8 +2497,7 @@ const PEN_DL_PX=28;   // 좌우로 음 길이 한 단계를 바꾸는 데 필요
       확 튀어 버려서, 한 칸(5px)씩 옮겨 찍기가 힘들었습니다(특히 애플 펜슬·패드에서).
       그래서 세로 데드존만 펜 2px / 터치·마우스 4px로 줄여, 한 칸(5px)만 움직여도
       그 자리에서 바로 음높이가 따라오게 했습니다.
-      (✍ 모드가 꺼진 상태의 가벼운 가로 드래그 pg.light에서는 예전처럼 세로 흔들림을
-       무시하고 누른 높이를 고정합니다 — 아래 penUpdate 참고)
+      (v20: 이 데드존은 ✍ 오선 입력 모드에서 새 음표를 찍을 때만 씁니다.)
 */
 const PEN_DEAD_X=8;      // 가로(X) 음 길이 데드존(px)
 const PEN_DEAD_Y=4;      // 세로(Y) 음높이 데드존(px) — 터치·마우스
@@ -2505,10 +2528,13 @@ function staffStepAt(y,B0){
   penStart(e): 오선 위에서 pointerdown이 일어난 순간 제스처를 시작합니다.
   여기서 만드는 pg 객체가 '지금 진행 중인 드래그'의 모든 상태를 담습니다.
 
+  ※ v20: penStart는 '✍ 오선 입력 모드(pen=true)'에서 빈 오선을 누를 때만 불립니다.
+    그래서 v2~v19에 있던 '가벼운 드래그(light)' 상태 구분은 없앴습니다
+    (light 필드·light 분기 삭제 — 지금은 누르는 즉시 active인 한 가지 제스처뿐입니다).
+
   pg 필드 설명
     id     : 이 제스처를 시작한 포인터 ID(멀티터치 중 다른 손가락 이벤트를 무시하려고)
-    light  : true면 '✍ 모드 꺼짐' 상태에서 빈 오선을 탭/가로 드래그한 경우
-    active : light 상태에서 가로로 12px 넘게 움직여 길이 드래그로 인정된 경우 true
+    active : 항상 true(누른 즉시 음표 입력이 진행 중) — touchmove 핸들러가 스크롤 차단 여부를 볼 때 씁니다
     pt     : 포인터 종류(e.pointerType: 'pen' | 'touch' | 'mouse'). 세로 데드존을 고르는 데 씁니다.
     x0,y0  : 누른 순간의 화면 좌표(clientX/clientY)
     x,y    : 지금 손가락의 화면 좌표(pointermove마다 갱신)
@@ -2553,7 +2579,7 @@ function penStart(e){
   const di0=Math.max(0,DL.indexOf(dur));
 
   pg={
-    id:e.pointerId,pt:e.pointerType||'mouse',light:!pen,active:pen,
+    id:e.pointerId,pt:e.pointerType||'mouse',active:true,
     x0:cx,y0:cy,x:cx,y:cy,sx:cx-R.left,top:R.top,
     r,B0,st0,st:st0,base,
     di0,di:di0,d:dur,mid:base,
@@ -2565,13 +2591,11 @@ function penStart(e){
   g.setAttribute('id','pghost');g.setAttribute('pointer-events','none');
   svg.appendChild(g);pg.ghost=g;
 
-  /* ✍ 오선 입력 모드에서는 누른 즉시 배지·고스트를 보여 주고 스크롤을 막습니다. */
-  if(pen){
-    /* 마우스만 포인터 캡처: 터치는 window 리스너가 이미 따라가고, 캡처를 쓰면 다른 동작과 충돌할 수 있음 */
-    if(e.pointerType==='mouse'){try{svg.setPointerCapture&&svg.setPointerCapture(e.pointerId)}catch(_){}}
-    if(e.cancelable)e.preventDefault();
-    penUpdate(true);
-  }
+  /* ✍ 오선 입력 모드(pen=true)에서만 penStart가 불리므로(v20) 누른 즉시 배지·고스트를 보여 주고 스크롤을 막습니다. */
+  /* 마우스만 포인터 캡처: 터치는 window 리스너가 이미 따라가고, 캡처를 쓰면 다른 동작과 충돌할 수 있음 */
+  if(e.pointerType==='mouse'){try{svg.setPointerCapture&&svg.setPointerCapture(e.pointerId)}catch(_){}}
+  if(e.cancelable)e.preventDefault();
+  penUpdate(true);
 }
 
 /*
@@ -2585,7 +2609,6 @@ function penStart(e){
                   세로 데드존은 포인터 종류에 따라 다릅니다(penDeadY(pg.pt)).
                     · 펜슬(pointerType==='pen') → 2px : 5px 한 칸 이동이 즉시 반영
                     · 터치·마우스               → 4px : 가벼운 흔들림은 걸러 내고 한 칸은 반영
-                  (✍ 모드 꺼짐 상태의 가로 드래그 pg.light에서는 세로 흔들림을 무시하고 누른 높이 고정)
     - 결과(midi + 길이)가 바뀔 때만 배지·고스트·미리듣기 소리를 갱신합니다.
       force=true는 '손을 떼는 순간 현재 상태를 한 번 더 확인해 그리라'는 뜻이고,
       값이 그대로면 소리를 중복 재생하지 않습니다.
@@ -2601,7 +2624,7 @@ function penUpdate(force){
   /* 2) 음높이(세로): 손가락의 절대 높이가 가리키는 줄/칸.
         데드존은 펜 2px / 터치·마우스 4px — 한 칸(5px)만 옮겨도 바로 반응합니다. */
   let st=pg.st0;
-  if(!pg.light&&Math.abs(dy)>penDeadY(pg.pt)){
+  if(Math.abs(dy)>penDeadY(pg.pt)){
     st=staffStepAt(pg.y-pg.top,pg.B0);
   }
   pg.st=st;pg.di=di;pg.d=DL[di];pg.mid=stepToMidi(st);
@@ -2675,35 +2698,29 @@ function penGhost(){
 }
 
 /*
-  penMove(e): window에서 올라오는 pointermove 처리.
-    · ✍ 모드: 기본 스크롤을 막고(터치 기기에서 preventDefault) penUpdate()로 실시간 반영.
-    · ✍ 모드 꺼짐(light):
-        - 세로로 16px 넘게 움직이면 '스크롤하려는 것'으로 보고 제스처를 취소합니다.
-        - 가로로 12px 넘게 움직이면 그때부터 길이 드래그(active)로 인정합니다.
+  penMove(e): window에서 올라오는 pointermove 처리 — ✍ 오선 입력 제스처(pg)가 진행 중일 때만 불립니다.
+    · 기본 스크롤을 막고(터치 기기에서 preventDefault) penUpdate()로 음 길이·음높이를 실시간 반영합니다.
+    · v20: penStart가 ✍ 모드에서만 불리므로, v2~v19의 '✍ 모드 꺼짐 가벼운 드래그'(pg의 light·active 전환) 분기는 지웠습니다.
 */
 function penMove(e){
   if(!pg||e.pointerId!==pg.id)return;
   pg.x=e.clientX;pg.y=e.clientY;
-  if(pen){if(e.cancelable)e.preventDefault();penUpdate();return}
-  if(Math.abs(pg.y-pg.y0)>16){penCancel();return}
-  if(!pg.active&&Math.abs(pg.x-pg.x0)>12)pg.active=true;
-  if(pg.active)penUpdate();
+  if(e.cancelable)e.preventDefault();penUpdate();
 }
 
 /*
   penUp(e): 손가락을 뗀 순간 최종 음표를 S.notes에 넣습니다.
-    · ✍ 모드 꺼짐 상태에서 세로로 16px 넘게 움직였으면 스크롤로 보고 취소합니다.
+    · ✍ 오선 입력 모드(pen=true)의 빈 오선 제스처(pg)에서만 불립니다(v20 — v2~v19의 '가벼운 드래그 취소' 분기 삭제).
     · penUpdate(true)로 마지막 위치를 한 번 더 반영한 뒤 고스트·배지를 치웁니다(penClean).
     · 새 음표는 '지금 선택한 음표 바로 뒤'(sel+1)에 끼워 넣고, 아무것도 선택되지 않았으면 맨 끝에 붙입니다.
     · 노트 객체 모양: { p: MIDI번호, d: 길이(16분음표 개수), c: 코드, l: 가사 }
     · sel을 방금 넣은 음표로 옮겨 두므로, 이어서 ✍ 모드의 미니 말풍선에서 ♯/♭/쉼표/삭제를
-      바로 누를 수 있고, 다시 오선을 누르면 그 다음 자리에 계속 이어집니다.
+      바로 누를 수 있고, 다시 '빈 오선'을 누르면 그 다음 자리에 계속 이어집니다(기존 음표를 누르면 그 음표가 선택됩니다).
     · all()은 render()(다시 그리기) + sync()(입력칸·버튼 갱신) + save()(localStorage 저장)를 한 번에 합니다.
 */
 function penUp(e){
   if(!pg||e.pointerId!==pg.id)return;
   pg.x=e.clientX;pg.y=e.clientY;
-  if(pg.light&&Math.abs(pg.y-pg.y0)>16){penCancel();return}
   penUpdate(true);
   const g=pg;penClean();
   snap();/* 오선 입력 1회 = Undo 1단계: 드래그 중이 아니라 실제로 음표가 확정되는 이 순간에만 한 번 쌓는다 */
@@ -2722,25 +2739,28 @@ function penClean(){
   PBD.hidden=true;pg=null;
 }
 
-/* ---------- ①-b 이미 찍힌 음표 좌우 슬라이드로 길이 바꾸기 (v10) ----------
+/* ---------- ①-b 이미 찍힌 음표 좌우 슬라이드로 길이 바꾸기 (v10 → v20 확장) ----------
 
   [무엇을 하나요?]
-    일반(편집) 모드에서 악보에 이미 찍힌 음표(또는 쉼표)를 손가락/마우스로 누르고
+    악보에 이미 찍힌 음표(또는 쉼표)를 손가락/마우스로 누르고
     좌우로 끌면 그 음표의 길이(n.d)가 DL = [1,2,3,4,6,8,12,16] 단계로 바뀝니다.
       · 왼쪽으로 끌수록 짧게, 오른쪽으로 끌수록 길게 (✍ 모드에서 새 음표를 찍을 때의 드래그와 같은 방향)
       · PEN_DL_PX(28px)마다 한 단계씩 바뀝니다.
       · 누른 자리에서 가로 PEN_DEAD_X(8px) 안이면 예전처럼 '탭' = 음표 선택 + 말풍선 열기.
         → 손가락이 잠깐 흔들려도 길이는 바뀌지 않습니다.
   [✍ 오선 입력 모드(pen=true)와는 어떻게 다른가요?]
-    · pen=true  : 누르면 언제나 '새 음표 찍기'(기존 penStart/penMove/penUp) — 이 코드는 손대지 않았습니다.
-    · pen=false : 음표 위에서만 이 슬라이드 제스처(ns*)가 시작됩니다.
-                  음표가 아닌 빈 오선을 누르면 기존 light 드래그(빈 곳 탭 입력)를 penStart가 맡습니다.
+    · v20부터 음표 위에서는 ✍ 모드도 일반 모드와 똑같이 동작합니다:
+      탭 = 그 음표 선택(미리듣기 · ✍ 모드에서는 ♯/♭/쉼표/삭제 미니 말풍선), 좌우 드래그 = 이 길이 편집(ns*).
+      ✍ 모드에서 새 음표를 찍는 penStart는 '빈 오선'(음표가 아닌 곳)을 누를 때만 시작됩니다.
+    · pen=false : 음표 위 탭 선택·슬라이드만 있고, 빈 오선을 눌러도 새 음표는 찍히지 않습니다.
   [세로 스크롤과의 충돌]
     · 세로로 16px 넘게 움직이고 그게 가로 이동보다 크면 '스크롤하려는 것'으로 보고 제스처를 취소합니다.
       (브라우저가 스크롤을 시작하면 보내 오는 pointercancel 도 nsCancel()이 받아 정리합니다.
        바꿨던 길이는 원래 값으로 되돌립니다.)
     · CSS `#score:not(.pen) [data-i]{touch-action:pan-y}` 로 세로 스크롤은 브라우저에 맡기고
       가로 이동은 우리 pointermove가 받습니다(#score.pen 의 touch-action:none 과는 별개).
+    · ✍ 모드에서는 한 손가락 세로 드래그가 취소(nsCancel)된 뒤 아무 일도 하지 않습니다
+      (스크롤은 두 손가락으로 — 아래 '두 손가락 스크롤' 참고). ✍ 모드 음표 위 세로 드래그로 새 음표가 찍히지 않습니다.
   [되돌리기(Undo)]
     · snap()은 '실제로 길이가 처음 바뀌는 순간' 한 번만 부릅니다(pointermove마다 쌓지 않음).
       그래서 슬라이드 한 번 = Undo 한 단계이고, 데드존 안 탭이나 길이가 그대로인 드래그는
@@ -2942,8 +2962,10 @@ $('#score').addEventListener('touchcancel',penTwoEnd);
     · 켜면 #pen 버튼과 #score에 스타일 클래스(on, pen)를 붙여 강조하고
       CSS의 touch-action:none 덕분에 오선 위 한 손가락 드래그가 스크롤 대신 입력이 됩니다.
       스크롤은 ✍ 모드에서도 두 손가락으로 하면 됩니다(위 touchstart/touchmove 참고).
+    · v20: ✍ 모드에서 '빈 오선'을 누르면 새 음표가 찍히고, '기존 음표'를 누르면 새 음표 없이 그 음표가 선택됩니다
+      (미니 말풍선의 ♯/♭/쉼표/삭제로 바로 고치거나, 좌우로 끌어 길이를 바꿀 수 있습니다).
     · 선택 범위(rgm)를 풀고 진행 중인 제스처가 있으면 취소한 뒤 안내 토스트를 띄웁니다.
-    · 끄면 다시 페이지 스크롤이 원래대로 동작합니다.
+    · 끄면 다시 페이지 스크롤이 원래대로 동작하고, 빈 오선을 눌러도 새 음표는 찍히지 않습니다(탭=선택만).
 */
 $('#pen').onclick=()=>{
   pen=!pen;
@@ -2955,7 +2977,7 @@ $('#pen').onclick=()=>{
     const sw=(S.tab&&S.tabOnly);/* v18: TAB만 보기에서 눌렀으면 오선+TAB 보기로 자동 전환 */
     if(sw){S.tabOnly=false;syncTabOpt();msg('오선 입력을 위해 오선+TAB 보기로 바꿨습니다');}
     ed=-1;rgm=false;if(pg)penCancel();if(ns)nsCancel();penTwoY=null; /* 스스로 상태도 초기화 */
-    if(!sw)msg('오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 (두 손가락: 스크롤)');
+    if(!sw)msg('빈 오선을 누르고 드래그: 위아래=음높이 · 좌우=음 길이 · 음표 탭=선택 (두 손가락: 스크롤)');
   }else{penTwoY=null;msg('오선 입력을 껐습니다');}
   render();
 };
